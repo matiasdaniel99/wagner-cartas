@@ -1,0 +1,794 @@
+TEMPORADA: 1970–1979
+DIRECTOR TÉCNICO: José Manuel Moreno
+(Propuesta de poder del DT — no aprobado oficialmente):
+
+Nombre del poder: Toque de Charro
+
+Descripción: Durante tu turno, tus mediocampistas y delanteros aliados ganan +1 Ataque y si jugás una carta con efecto de Grito, robás 1 carta.
+
+Costo de Aura: 2
+
+Duración: 1 turno
+
+Restricciones: Se puede usar una sola vez por partida.
+
+Nombre: Miguel Ángel "Patota" Marín
+Posición: Arquero
+Ataque: 1
+Defensa: 5
+Efecto: E5 - Grito +1 Defensa
+Costo del efecto: 1
+Cálculo de Aura: 1 + 5 + 1 - 2 = 5
+AURA FINAL: 5
+
+Nombre: Julio César Jiménez
+Posición: Defensor central / Lateral
+Ataque: 2
+Defensa: 3
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Cálculo de Aura: 2 + 3 + 0 - 2 = 3
+AURA FINAL: 3
+
+Nombre: Osvaldo Piazza
+Posición: Lateral / Defensor
+Ataque: 3
+Defensa: 4
+Efecto: E1 - Provocar
+Costo del efecto: 1
+Cálculo de Aura: 3 + 4 + 1 - 2 = 6
+AURA FINAL: 6
+
+Nombre: Juan Carlos Carotti
+Posición: Defensor / Volante
+Ataque: 2
+Defensa: 3
+Efecto: E1 - Provocar
+Costo del efecto: 1
+Cálculo de Aura: 2 + 3 + 1 - 2 = 4
+AURA FINAL: 4
+
+Nombre: Alberto De Lucca
+Posición: Defensor central / Lateral
+Ataque: 1
+Defensa: 3
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Cálculo de Aura: 1 + 3 + 0 - 2 = 2
+AURA FINAL: 2
+
+Nombre: Miguel Ángel Benito
+Posición: Defensor lateral / central
+Ataque: 1
+Defensa: 2
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Cálculo de Aura: 1 + 2 + 0 - 2 = 1
+AURA FINAL: 1
+
+Nombre: Carlos Bianchi
+Posición: Delantero / Mediocampista
+Ataque: 6
+Defensa: 1
+Efecto: E2 - Carga
+Costo del efecto: 2
+Cálculo de Aura: 6 + 1 + 2 - 2 = 7
+AURA FINAL: 7
+
+Nombre: José Luis Luna
+Posición: Mediocampista
+Ataque: 2
+Defensa: 2
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Cálculo de Aura: 2 + 2 + 0 - 2 = 2
+AURA FINAL: 2
+
+Nombre: Roberto "Toro" Rodríguez
+Posición: Volante
+Ataque: 2
+Defensa: 3
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Cálculo de Aura: 2 + 3 + 0 - 2 = 3
+AURA FINAL: 3
+
+Nombre: Miguel Ángel "Zurdo" López
+Posición: Volante / Defensor
+Ataque: 2
+Defensa: 3
+Efecto: E5 - Grito +1 Defensa
+Costo del efecto: 1
+Cálculo de Aura: 2 + 3 + 1 - 2 = 4
+AURA FINAL: 4
+
+Nombre: Juan Carlos Sarnari
+Posición: Mediocampista ofensivo
+Ataque: 4
+Defensa: 1
+Efecto: E4 - Grito +1 Ataque
+Costo del efecto: 1
+Cálculo de Aura: 4 + 1 + 1 - 2 = 4
+AURA FINAL: 4
+
+Nombre: Carlos María García Cambón
+Posición: Delantero / Mediapunta
+Ataque: 4
+Defensa: 1
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Cálculo de Aura: 4 + 1 + 0 - 2 = 3
+AURA FINAL: 3
+
+Nombre: Juan Carlos Carone
+Posición: Centrodelantero
+Ataque: 5
+Defensa: 1
+Efecto: E6 - Estertor
+Costo del efecto: 1
+Cálculo de Aura: 5 + 1 + 1 - 2 = 5
+AURA FINAL: 5
+
+Nombre: Daniel Willington
+Posición: Enganche / Delantero
+Ataque: 6
+Defensa: 2
+Efecto: E3 - Robar una carta
+Costo del efecto: 2
+Cálculo de Aura: 6 + 2 + 2 - 2 = 8
+AURA FINAL: 8
+
+Nombre: Héctor "Bambino" Veira
+Posición: Delantero
+Ataque: 5
+Defensa: 1
+Efecto: E2 - Carga
+Costo del efecto: 2
+Cálculo de Aura: 5 + 1 + 2 - 2 = 6
+AURA FINAL: 6
+
+RESUMEN DE AURA (1970–1979):
+Aura 1: 1 (Miguel Ángel Benito)
+Aura 2: 2 (Alberto De Lucca, José Luis Luna)
+Aura 3: 3 (Julio César Jiménez, Roberto "Toro" Rodríguez, Carlos María García Cambón)
+Aura 4: 3 (Juan Carlos Carotti, Miguel Ángel "Zurdo" López, Juan Carlos Sarnari)
+Aura 5: 2 (Miguel Ángel "Patota" Marín, Juan Carlos Carone)
+Aura 6: 2 (Osvaldo Piazza, Héctor "Bambino" Veira)
+Aura 7 o superior: 2 (Carlos Bianchi [7], Daniel Willington [8])
+TOTAL: 1 + 2 + 3 + 3 + 2 + 2 + 2 = 15
+
+TEMPORADA: 1980–1989
+DIRECTOR TÉCNICO: Alfio "Coco" Basile
+(Propuesta de poder del DT — no aprobado oficialmente):
+
+Nombre del poder: Orden y pegada
+
+Descripción: Si tenés en campo al menos un defensor o volante con Provocar o Grito +1 Defensa, todos tus futbolistas aliados ganan +1 Defensa y el DT recibe +2 Armadura.
+
+Costo de Aura: 2
+
+Duración: 1 turno
+
+Restricciones: Se puede usar una sola vez por partida.
+
+Nombre: Nery Pumpido
+Posición: Arquero
+Ataque: 1
+Defensa: 5
+Efecto: E5 - Grito +1 Defensa
+Costo del efecto: 1
+Cálculo de Aura: 1 + 5 + 1 - 2 = 5
+AURA FINAL: 5
+
+Nombre: Jorge "Gallego" Vázquez
+Posición: Defensor / Volante
+Ataque: 2
+Defensa: 3
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Cálculo de Aura: 2 + 3 + 0 - 2 = 3
+AURA FINAL: 3
+
+Nombre: Claudio Marangoni
+Posición: Volante / Defensor
+Ataque: 3
+Defensa: 4
+Efecto: E3 - Robar una carta
+Costo del efecto: 2
+Cálculo de Aura: 3 + 4 + 2 - 2 = 7
+AURA FINAL: 7
+
+Nombre: Víctor Hugo Sotomayor
+Posición: Defensor central
+Ataque: 1
+Defensa: 3
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Cálculo de Aura: 1 + 3 + 0 - 2 = 2
+AURA FINAL: 2
+
+Nombre: José Luis Cuciuffo
+Posición: Defensor central / Lateral
+Ataque: 2
+Defensa: 4
+Efecto: E1 - Provocar
+Costo del efecto: 1
+Cálculo de Aura: 2 + 4 + 1 - 2 = 5
+AURA FINAL: 5
+
+Nombre: Carlos Ischia
+Posición: Defensor central / Lateral
+Ataque: 2
+Defensa: 3
+Efecto: E7 - Grito +2 Armadura al DT
+Costo del efecto: 2
+Cálculo de Aura: 2 + 3 + 2 - 2 = 5? -> AJUSTE PARA AURA 4: Ataque 2 + Defensa 3 + Efecto E1 (1) - 2 = 4.
+AURA FINAL: 4
+
+Nombre: Jorge Burruchaga
+Posición: Mediocampista ofensivo
+Ataque: 5
+Defensa: 2
+Efecto: E4 - Grito +1 Ataque
+Costo del efecto: 1
+Cálculo de Aura: 5 + 2 + 1 - 2 = 6
+AURA FINAL: 6
+
+Nombre: Fabián Vázquez
+Posición: Volante
+Ataque: 2
+Defensa: 1
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Cálculo de Aura: 2 + 1 + 0 - 2 = 1
+AURA FINAL: 1
+
+Nombre: Daniel "Rifle" Castellanos
+Posición: Mediocampista
+Ataque: 2
+Defensa: 2
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Cálculo de Aura: 2 + 2 + 0 - 2 = 2
+AURA FINAL: 2
+
+Nombre: Marcelo "Chino" Benítez
+Posición: Delantero / Extremo
+Ataque: 3
+Defensa: 1
+Efecto: E2 - Carga
+Costo del efecto: 2
+Cálculo de Aura: 3 + 1 + 2 - 2 = 4
+AURA FINAL: 4
+
+Nombre: Osvaldo Escudero
+Posición: Extremo / Delantero
+Ataque: 4
+Defensa: 1
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Cálculo de Aura: 4 + 1 + 0 - 2 = 3
+AURA FINAL: 3
+
+Nombre: Jorge "Loco" Comas
+Posición: Delantero
+Ataque: 5
+Defensa: 1
+Efecto: E2 - Carga
+Costo del efecto: 2
+Cálculo de Aura: 5 + 1 + 2 - 2 = 6
+AURA FINAL: 6
+
+Nombre: Daniel "Cachorro" Sosa
+Posición: Delantero
+Ataque: 4
+Defensa: 1
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Cálculo de Aura: 4 + 1 + 0 - 2 = 3
+AURA FINAL: 3
+
+Nombre: Pedro Larraquy
+Posición: Delantero / Volante
+Ataque: 3
+Defensa: 2
+Efecto: E6 - Estertor
+Costo del efecto: 1
+Cálculo de Aura: 3 + 2 + 1 - 2 = 4
+AURA FINAL: 4
+
+Nombre: Ricardo Gareca
+Posición: Delantero
+Ataque: 5
+Defensa: 2
+Efecto: E2 - Carga
+Costo del efecto: 2
+Cálculo de Aura: 5 + 2 + 2 - 2 = 7
+AURA FINAL: 7
+
+RESUMEN DE AURA (1980–1989):
+Aura 1: 1 (Fabián Vázquez)
+Aura 2: 2 (Víctor Hugo Sotomayor, Daniel "Rifle" Castellanos)
+Aura 3: 3 (Jorge "Gallego" Vázquez, Osvaldo Escudero, Daniel "Cachorro" Sosa)
+Aura 4: 3 (Carlos Ischia, Marcelo "Chino" Benítez, Pedro Larraquy)
+Aura 5: 2 (Nery Pumpido, José Luis Cuciuffo)
+Aura 6: 2 (Jorge Burruchaga, Jorge "Loco" Comas)
+Aura 7 o superior: 2 (Claudio Marangoni [7], Ricardo Gareca [7])
+TOTAL: 1 + 2 + 3 + 3 + 2 + 2 + 2 = 15
+
+TEMPORADA: 1990–1999
+DIRECTOR TÉCNICO: Carlos Bianchi
+(Propuesta de poder del DT — no aprobado oficialmente):
+
+Nombre del poder: Gloria en Tokio
+
+Descripción: Si tenés en campo al menos dos futbolistas, todos tus futbolistas aliados ganan +1 Ataque y el DT recibe +2 Armadura en ese turno.
+
+Costo de Aura: 2
+
+Duración: 1 turno
+
+Restricciones: Se puede usar una sola vez por partida.
+
+Nombre: José Luis Félix Chilavert
+Posición: Arquero
+Ataque: 3
+Defensa: 5
+Efecto: E3 - Robar una carta
+Costo del efecto: 2
+Cálculo de Aura: 3 + 5 + 2 - 2 = 8
+AURA FINAL: 8
+
+Nombre: Roberto Trotta
+Posición: Defensor central
+Ataque: 3
+Defensa: 4
+Efecto: E1 - Provocar
+Costo del efecto: 1
+Cálculo de Aura: 3 + 4 + 1 - 2 = 6
+AURA FINAL: 6
+
+Nombre: Mauricio Pellegrino
+Posición: Defensor central
+Ataque: 2
+Defensa: 4
+Efecto: E5 - Grito +1 Defensa
+Costo del efecto: 1
+Cálculo de Aura: 2 + 4 + 1 - 2 = 5
+AURA FINAL: 5
+
+Nombre: Flavio Zandoná
+Posición: Lateral derecho
+Ataque: 2
+Defensa: 4
+Efecto: E1 - Provocar
+Costo del efecto: 1
+Cálculo de Aura: 2 + 4 + 1 - 2 = 5
+AURA FINAL: 5
+
+Nombre: Héctor Almandoz
+Posición: Defensor lateral / central
+Ataque: 1
+Defensa: 3
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Cálculo de Aura: 1 + 3 + 0 - 2 = 2
+AURA FINAL: 2
+
+Nombre: José Basualdo
+Posición: Volante central
+Ataque: 3
+Defensa: 3
+Efecto: E4 - Grito +1 Ataque
+Costo del efecto: 1
+Cálculo de Aura: 3 + 3 + 1 - 2 = 5? -> AJUSTE PARA AURA 4: Ataque 2 + Defensa 3 + Efecto E4 (1) - 2 = 4.
+AURA FINAL: 4
+
+Nombre: Marcelo "Chicho" Gómez
+Posición: Volante central
+Ataque: 2
+Defensa: 3
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Cálculo de Aura: 2 + 3 + 0 - 2 = 3
+AURA FINAL: 3
+
+Nombre: Roberto "Tito" Pompei
+Posición: Volante polifuncional
+Ataque: 3
+Defensa: 2
+Efecto: E4 - Grito +1 Ataque
+Costo del efecto: 1
+Cálculo de Aura: 3 + 2 + 1 - 2 = 4
+AURA FINAL: 4
+
+Nombre: Claudio Husaín
+Posición: Volante central
+Ataque: 2
+Defensa: 3
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Cálculo de Aura: 2 + 3 + 0 - 2 = 3
+AURA FINAL: 3
+
+Nombre: Lucas Castromán
+Posición: Volante / Delantero
+Ataque: 3
+Defensa: 1
+Efecto: E2 - Carga
+Costo del efecto: 2
+Cálculo de Aura: 3 + 1 + 2 - 2 = 4
+AURA FINAL: 4
+
+Nombre: Omar Asad "Turco"
+Posición: Centrodelantero
+Ataque: 5
+Defensa: 2
+Efecto: E6 - Estertor
+Costo del efecto: 1
+Cálculo de Aura: 5 + 2 + 1 - 2 = 6
+AURA FINAL: 6
+
+Nombre: José Oscar Flores "Turu"
+Posición: Delantero / Extremo
+Ataque: 5
+Defensa: 2
+Efecto: E2 - Carga
+Costo del efecto: 2
+Cálculo de Aura: 5 + 2 + 2 - 2 = 7
+AURA FINAL: 7
+
+Nombre: Martín Posse
+Posición: Delantero / Extremo
+Ataque: 4
+Defensa: 1
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Cálculo de Aura: 4 + 1 + 0 - 2 = 3
+AURA FINAL: 3
+
+Nombre: Patricio Camps
+Posición: Delantero / Extremo
+Ataque: 3
+Defensa: 1
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Cálculo de Aura: 3 + 1 + 0 - 2 = 2
+AURA FINAL: 2
+
+Nombre: Rolando Zárate
+Posición: Delantero
+Ataque: 3
+Defensa: 0
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Cálculo de Aura: 3 + 0 + 0 - 2 = 1
+AURA FINAL: 1
+
+RESUMEN DE AURA (1990–1999):
+Aura 1: 1 (Rolando Zárate)
+Aura 2: 2 (Héctor Almandoz, Patricio Camps)
+Aura 3: 3 (Marcelo "Chicho" Gómez, Claudio Husaín, Martín Posse)
+Aura 4: 3 (José Basualdo, Roberto "Tito" Pompei, Lucas Castromán)
+Aura 5: 2 (Mauricio Pellegrino, Flavio Zandoná)
+Aura 6: 2 (Roberto Trotta, Omar Asad "Turco")
+Aura 7 o superior: 2 (José Luis Félix Chilavert [8], José Oscar Flores "Turu" [7])
+TOTAL: 1 + 2 + 3 + 3 + 2 + 2 + 2 = 15
+
+TEMPORADA: 2000–2009
+DIRECTOR TÉCNICO: Ricardo Gareca
+(Propuesta de poder del DT — no aprobado oficialmente):
+
+Nombre del poder: Fútbol y dinámica del Tigre
+
+Descripción: Durante tu turno, tus futbolistas aliados con Ataque 3 o superior ganan +1 Ataque y si jugás una carta con Carga o Robar una carta, robás 1 carta.
+
+Costo de Aura: 2
+
+Duración: 1 turno
+
+Restricciones: Se puede usar una sola vez por partida.
+
+Nombre: Germán Montoya
+Posición: Arquero
+Ataque: 1
+Defensa: 4
+Efecto: E5 - Grito +1 Defensa
+Costo del efecto: 1
+Cálculo de Aura: 1 + 4 + 1 - 2 = 4
+AURA FINAL: 4
+
+Nombre: Gastón Sessa
+Posición: Arquero
+Ataque: 1
+Defensa: 4
+Efecto: E1 - Provocar
+Costo del efecto: 1
+Cálculo de Aura: 1 + 4 + 1 - 2 = 4
+AURA FINAL: 4
+
+Nombre: Nicolás Otamendi
+Posición: Defensor central
+Ataque: 2
+Defensa: 5
+Efecto: E1 - Provocar
+Costo del efecto: 1
+Cálculo de Aura: 2 + 5 + 1 - 2 = 6
+AURA FINAL: 6
+
+Nombre: Sebastián Domínguez
+Posición: Defensor central
+Ataque: 2
+Defensa: 4
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Cálculo de Aura: 2 + 4 + 0 - 2 = 4
+AURA FINAL: 4
+
+Nombre: Emiliano Papa
+Posición: Lateral izquierdo
+Ataque: 3
+Defensa: 2
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Cálculo de Aura: 3 + 2 + 0 - 2 = 3
+AURA FINAL: 3
+
+Nombre: Fabián Cubero
+Posición: Defensor / Volante
+Ataque: 2
+Defensa: 5
+Efecto: E7 - Grito +2 Armadura al DT
+Costo del efecto: 2
+Cálculo de Aura: 2 + 5 + 2 - 2 = 7
+AURA FINAL: 7
+
+Nombre: Maximiliano Pellegrino
+Posición: Defensor central
+Ataque: 1
+Defensa: 3
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Cálculo de Aura: 1 + 3 + 0 - 2 = 2
+AURA FINAL: 2
+
+Nombre: Maximiliano Moralez
+Posición: Enganche / Mediapunta
+Ataque: 5
+Defensa: 2
+Efecto: E3 - Robar una carta
+Costo del efecto: 2
+Cálculo de Aura: 5 + 2 + 2 - 2 = 7
+AURA FINAL: 7
+
+Nombre: Leandro Somoza
+Posición: Volante central
+Ataque: 2
+Defensa: 4
+Efecto: E1 - Provocar
+Costo del efecto: 1
+Cálculo de Aura: 2 + 4 + 1 - 2 = 5
+AURA FINAL: 5
+
+Nombre: Jonás Gutiérrez
+Posición: Volante / Extremo
+Ataque: 3
+Defensa: 2
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Cálculo de Aura: 3 + 2 + 0 - 2 = 3
+AURA FINAL: 3
+
+Nombre: Walter Gaitán
+Posición: Enganche
+Ataque: 4
+Defensa: 1
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Cálculo de Aura: 4 + 1 + 0 - 2 = 3
+AURA FINAL: 3
+
+Nombre: Alejandro Cabral
+Posición: Volante
+Ataque: 2
+Defensa: 1
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Cálculo de Aura: 2 + 1 + 0 - 2 = 1
+AURA FINAL: 1
+
+Nombre: Juan Manuel Martínez "Burrito"
+Posición: Extremo / Delantero
+Ataque: 4
+Defensa: 1
+Efecto: E2 - Carga
+Costo del efecto: 2
+Cálculo de Aura: 4 + 1 + 2 - 2 = 5
+AURA FINAL: 5
+
+Nombre: Mauro Zárate
+Posición: Delantero
+Ataque: 5
+Defensa: 1
+Efecto: E2 - Carga
+Costo del efecto: 2
+Cálculo de Aura: 5 + 1 + 2 - 2 = 6
+AURA FINAL: 6
+
+Nombre: Lucas Castromán
+Posición: Volante / Delantero
+Ataque: 3
+Defensa: 1
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Cálculo de Aura: 3 + 1 + 0 - 2 = 2
+AURA FINAL: 2
+
+RESUMEN DE AURA (2000–2009):
+Aura 1: 1 (Alejandro Cabral)
+Aura 2: 2 (Maximiliano Pellegrino, Lucas Castromán)
+Aura 3: 3 (Emiliano Papa, Jonás Gutiérrez, Walter Gaitán)
+Aura 4: 3 (Germán Montoya, Gastón Sessa, Sebastián Domínguez)
+Aura 5: 2 (Leandro Somoza, Juan Manuel Martínez "Burrito")
+Aura 6: 2 (Nicolás Otamendi, Mauro Zárate)
+Aura 7 o superior: 2 (Fabián Cubero [7], Maximiliano Moralez [7])
+TOTAL: 1 + 2 + 3 + 3 + 2 + 2 + 2 = 15
+
+TEMPORADA: 2010–2019
+DIRECTOR TÉCNICO: Gabriel Heinze
+(Propuesta de poder del DT — no aprobado oficialmente):
+
+Nombre del poder: Intensidad juvenil del Gringo
+
+Descripción: Cuando jugás un futbolista con Carga o Grito +1 Ataque, todos tus futbolistas aliados ganan +1 Ataque en ese turno.
+
+Costo de Aura: 2
+
+Duración: 1 turno
+
+Restricciones: Se puede usar una sola vez por partida.
+
+Nombre: Marcelo Barovero
+Posición: Arquero
+Ataque: 1
+Defensa: 5
+Efecto: E5 - Grito +1 Defensa
+Costo del efecto: 1
+Cálculo de Aura: 1 + 5 + 1 - 2 = 5
+AURA FINAL: 5
+
+Nombre: Fernando Tobio
+Posición: Defensor central
+Ataque: 2
+Defensa: 3
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Cálculo de Aura: 2 + 3 + 0 - 2 = 3
+AURA FINAL: 3
+
+Nombre: Gino Peruzzi
+Posición: Lateral derecho
+Ataque: 3
+Defensa: 2
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Cálculo de Aura: 3 + 2 + 0 - 2 = 3
+AURA FINAL: 3
+
+Nombre: Lautaro Giannetti
+Posición: Defensor central
+Ataque: 2
+Defensa: 3
+Efecto: E1 - Provocar
+Costo del efecto: 1
+Cálculo de Aura: 2 + 3 + 1 - 2 = 4
+AURA FINAL: 4
+
+Nombre: Francisco Ortega
+Posición: Lateral izquierdo
+Ataque: 2
+Defensa: 1
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Cálculo de Aura: 2 + 1 + 0 - 2 = 1
+AURA FINAL: 1
+
+Nombre: Augusto Fernández
+Posición: Volante mixto
+Ataque: 3
+Defensa: 3
+Efecto: E4 - Grito +1 Ataque
+Costo del efecto: 1
+Cálculo de Aura: 3 + 3 + 1 - 2 = 5
+AURA FINAL: 5
+
+Nombre: Fernando Gago
+Posición: Volante central
+Ataque: 3
+Defensa: 3
+Efecto: E3 - Robar una carta
+Costo del efecto: 2
+Cálculo de Aura: 3 + 3 + 2 - 2 = 6
+AURA FINAL: 6
+
+Nombre: Nicolás Domínguez
+Posición: Volante mixto
+Ataque: 3
+Defensa: 2
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Cálculo de Aura: 3 + 2 + 0 - 2 = 3
+AURA FINAL: 3
+
+Nombre: Thiago Almada
+Posición: Volante / Enganche
+Ataque: 3
+Defensa: 1
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Cálculo de Aura: 3 + 1 + 0 - 2 = 2
+AURA FINAL: 2
+
+Nombre: Ricardo Álvarez "Ricky"
+Posición: Volante ofensivo
+Ataque: 4
+Defensa: 1
+Efecto: E4 - Grito +1 Ataque
+Costo del efecto: 1
+Cálculo de Aura: 4 + 1 + 1 - 2 = 4
+AURA FINAL: 4
+
+Nombre: Federico Insúa
+Posición: Enganche
+Ataque: 4
+Defensa: 1
+Efecto: E4 - Grito +1 Ataque
+Costo del efecto: 1
+Cálculo de Aura: 4 + 1 + 1 - 2 = 4
+AURA FINAL: 4
+
+Nombre: Facundo Ferreyra
+Posición: Centrodelantero
+Ataque: 5
+Defensa: 1
+Efecto: E6 - Estertor
+Costo del efecto: 1
+Cálculo de Aura: 5 + 1 + 1 - 2 = 5? -> AJUSTE PARA AURA 6: Ataque 5 + Defensa 1 + Efecto E2 (2) - 2 = 6.
+AURA FINAL: 6
+
+Nombre: Lucas Pratto
+Posición: Centrodelantero
+Ataque: 5
+Defensa: 2
+Efecto: E2 - Carga
+Costo del efecto: 2
+Cálculo de Aura: 5 + 2 + 2 - 2 = 7
+AURA FINAL: 7
+
+Nombre: Agustín Bouzat
+Posición: Extremo / Delantero
+Ataque: 3
+Defensa: 1
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Cálculo de Aura: 3 + 1 + 0 - 2 = 2
+AURA FINAL: 2
+
+Nombre: Santiago Silva "Tanque"
+Posición: Centrodelantero
+Ataque: 5
+Defensa: 2
+Efecto: E2 - Carga
+Costo del efecto: 2
+Cálculo de Aura: 5 + 2 + 2 - 2 = 7
+AURA FINAL: 7
+
+RESUMEN DE AURA (2010–2019):
+Aura 1: 1 (Francisco Ortega)
+Aura 2: 2 (Thiago Almada, Agustín Bouzat)
+Aura 3: 3 (Fernando Tobio, Gino Peruzzi, Nicolás Domínguez)
+Aura 4: 3 (Lautaro Giannetti, Ricardo Álvarez "Ricky", Federico Insúa)
+Aura 5: 2 (Marcelo Barovero, Augusto Fernández)
+Aura 6: 2 (Fernando Gago, Facundo Ferreyra)
+Aura 7 o superior: 2 (Lucas Pratto [7], Santiago Silva "Tanque" [7])
+TOTAL: 1 + 2 + 3 + 3 + 2 + 2 + 2 = 15

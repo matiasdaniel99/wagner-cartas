@@ -1,0 +1,333 @@
+@import "tailwindcss";
+
+@custom-variant desktop-tall (@media (min-width: 768px) and (min-height: 520px));
+@custom-variant mobile-land (@media (min-width: 600px) and (max-height: 519px));
+
+@theme {
+  --font-display: "Oswald", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    overflow-x: clip;
+    font-family: var(--font-sans);
+    background-color: #09090b;
+    color: #f5efe6;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.parchment-surface {
+  background: linear-gradient(165deg, #f6edd9 0%, #ead8b7 55%, #dec69e 100%);
+  color: #1f1712;
+}
+
+.obsidian-panel {
+  background: linear-gradient(180deg, rgba(20, 16, 17, 0.96) 0%, rgba(11, 9, 10, 0.98) 100%);
+  border: 1px solid rgba(212, 175, 55, 0.28);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+}
+
+.pitch-perspective {
+  transform: perspective(1100px) rotateX(14deg);
+  transform-style: preserve-3d;
+}
+
+/* 3D Showcase & Holographic Foil Effect */
+.card-perspective {
+  perspective: 1200px;
+}
+
+.tcg-card-3d {
+  transform-style: preserve-3d;
+  transition: transform 0.14s ease-out, box-shadow 0.3s ease;
+}
+
+.foil-layer {
+  background: linear-gradient(
+    125deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0) 30%,
+    rgba(255, 215, 0, 0.32) 45%,
+    rgba(239, 68, 68, 0.32) 50%,
+    rgba(56, 189, 248, 0.3) 55%,
+    rgba(255, 255, 255, 0) 70%,
+    transparent 100%
+  );
+  background-size: 250% 250%;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  mix-blend-mode: color-dodge;
+  pointer-events: none;
+}
+
+.foil-active .foil-layer {
+  opacity: 0.85;
+  animation: holoShift 4s ease infinite alternate;
+}
+
+@keyframes holoShift {
+  0% {
+    background-position: 0% 0%;
+  }
+  100% {
+    background-position: 100% 100%;
+  }
+}
+
+/* Hearthstone-style Match Animations */
+@keyframes cardSlam {
+  0% {
+    opacity: 0;
+    transform: scale(1.28) translateY(-16px);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(0.96) translateY(2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.anim-card-slam {
+  animation: cardSlam 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes attackLunge {
+  0% {
+    transform: scale(1) translateY(0);
+  }
+  40% {
+    transform: scale(1.1) translateY(-12px);
+    box-shadow: 0 0 32px rgba(239, 68, 68, 0.85);
+  }
+  100% {
+    transform: scale(1) translateY(0);
+  }
+}
+
+.anim-attack-lunge {
+  animation: attackLunge 0.45s ease-out;
+}
+
+@keyframes combatShake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-6px) rotate(-1.5deg);
+    box-shadow: 0 0 28px rgba(239, 68, 68, 0.9);
+  }
+  45% {
+    transform: translateX(6px) rotate(1.5deg);
+  }
+  70% {
+    transform: translateX(-4px);
+  }
+}
+
+.anim-combat-shake {
+  animation: combatShake 0.45s ease-in-out;
+}
+
+@keyframes floatDamage {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.7);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -6px) scale(1.15);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(-50%, -22px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -32px) scale(0.9);
+  }
+}
+
+.anim-float-damage {
+  animation: floatDamage 1.05s ease-out forwards;
+}
+
+@keyframes turnBannerPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.84);
+  }
+  20% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+  80% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+.anim-turn-banner {
+  animation: turnBannerPop 1.15s ease-in-out forwards;
+}
+
+@keyframes revealSlideIn {
+  0% {
+    opacity: 0;
+    transform: translateX(-28px) scale(0.86);
+  }
+  20% {
+    opacity: 1;
+    transform: translateX(0) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+.anim-reveal-card {
+  animation: revealSlideIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes speechPop {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.85);
+  }
+  18% {
+    opacity: 1;
+    transform: translateY(0) scale(1.02);
+  }
+  85% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.95);
+  }
+}
+
+.anim-speech-pop {
+  animation: speechPop 1.9s ease-out forwards;
+}
+
+/* PES 2013 Inspired Main Menu Geometry & Metallic Bevels */
+.pes-hex-mesh {
+  background-color: #0b0b0f;
+  background-image:
+    radial-gradient(var(--pes-mesh-dot, rgba(220, 38, 38, 0.18)) 1.4px, transparent 1.4px),
+    radial-gradient(rgba(255, 255, 255, 0.08) 1.4px, transparent 1.4px);
+  background-size: 16px 16px;
+  background-position: 0 0, 8px 8px;
+}
+
+.pes-pentagon-clip {
+  clip-path: polygon(10% 11%, 76% 0%, 100% 62%, 82% 100%, 0% 89%);
+}
+
+.pes-plate-top {
+  clip-path: polygon(0% 0%, 100% 0%, 72% 100%, 14% 72%);
+}
+
+.pes-plate-right {
+  clip-path: polygon(28% 0%, 100% 0%, 100% 100%, 42% 84%, 0% 34%);
+}
+
+.pes-ribbon-shape {
+  clip-path: polygon(32px 0%, 100% 0%, 100% 100%, 32px 100%, 0% 50%);
+}
+
+@keyframes pesShowcaseEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.anim-pes-showcase {
+  animation: pesShowcaseEnter 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Distinct Pitch Ability FX (Grito burst & Carga electric aura) */
+@keyframes gritoBurst {
+  0% {
+    opacity: 0.95;
+    transform: scale(0.75);
+  }
+  70% {
+    opacity: 0.65;
+    transform: scale(1.36);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.52);
+  }
+}
+
+.anim-grito-burst {
+  animation: gritoBurst 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes cargaStreak {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+.anim-carga-aura {
+  animation: cargaStreak 1.35s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

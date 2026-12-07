@@ -1,0 +1,669 @@
+NEWELL'S OLD BOYS
+CATÁLOGO DE CARTAS — BALANCE REVISADO
+75 FUTBOLISTAS — 5 DÉCADAS
+
+FÓRMULA DE AURA:
+Ataque + Defensa + Costo del efecto - 2
+
+COSTOS DE EFECTOS:
+Sin efecto: 0
+Provocar: 1
+Carga: 2
+Robar una carta: 2
+Grito +1 Ataque: 1
+Grito +1 Defensa: 1
+Estertor: 1
+
+
+==================================================
+TEMPORADA 1970–1979
+DIRECTOR TÉCNICO: JUAN CARLOS MONTES
+==================================================
+
+1. Alberto Carrasco
+Posición: Arquero
+Aura: 1
+Ataque: 1
+Defensa: 1
+Efecto: Provocar
+Descripción: El rival debe atacar primero a esta carta.
+
+2. Andrés Rebottaro
+Posición: Lateral derecho
+Aura: 2
+Ataque: 2
+Defensa: 2
+Efecto: Ninguno
+
+3. Ricardo Giusti
+Posición: Volante derecho
+Aura: 3
+Ataque: 2
+Defensa: 2
+Efecto: Grito defensivo
+Descripción: Un aliado recibe +1 Defensa.
+
+4. Armando Capurro
+Posición: Segundo marcador central
+Aura: 3
+Ataque: 2
+Defensa: 2
+Efecto: Provocar
+Descripción: El rival debe atacar primero a esta carta.
+
+5. Daniel Killer
+Posición: Lateral izquierdo
+Aura: 2
+Ataque: 2
+Defensa: 2
+Efecto: Ninguno
+
+6. Américo Rubén Gallego
+Posición: Volante central
+Aura: 4
+Ataque: 3
+Defensa: 3
+Efecto: Ninguno
+
+7. José Orlando Berta
+Posición: Volante derecho
+Aura: 4
+Ataque: 3
+Defensa: 3
+Efecto: Ninguno
+
+8. Mario Zanabria
+Posición: Volante izquierdo
+Aura: 4
+Ataque: 3
+Defensa: 2
+Efecto: Grito ofensivo
+Descripción: Un aliado recibe +1 Ataque.
+
+9. Santiago Santamaría
+Posición: Extremo derecho
+Aura: 6
+Ataque: 4
+Defensa: 2
+Efecto: Carga
+Descripción: Puede atacar el turno en que entra en juego.
+
+10. Alfredo Obberti
+Posición: Centrodelantero
+Aura: 5
+Ataque: 4
+Defensa: 3
+Efecto: Ninguno
+
+11. Jorge Valdano
+Posición: Extremo izquierdo
+Aura: 8
+Ataque: 5
+Defensa: 3
+Efecto: Robar una carta
+Descripción: Permite robar una carta adicional.
+
+12. Juan Simón
+Posición: Primer marcador central
+Aura: 5
+Ataque: 2
+Defensa: 4
+Efecto: Provocar
+Descripción: El rival debe atacar primero a esta carta.
+
+13. Mario Killer
+Posición: Lateral izquierdo
+Aura: 3
+Ataque: 2
+Defensa: 3
+Efecto: Ninguno
+
+14. Víctor Rogelio Ramos
+Posición: Centrodelantero
+Aura: 7
+Ataque: 5
+Defensa: 4
+Efecto: Ninguno
+
+15. Roque Alfaro
+Posición: Volante izquierdo
+Aura: 6
+Ataque: 4
+Defensa: 3
+Efecto: Estertor
+Descripción: Al morir, causa 1 punto de daño a un enemigo aleatorio.
+
+DIRECTOR TÉCNICO: JUAN CARLOS MONTES
+Poder: Bloque compacto
+Costo: 2 Aura
+Descripción: Todos los futbolistas aliados en cancha reciben +1 Defensa hasta el comienzo del siguiente turno propio.
+
+
+==================================================
+TEMPORADA 1980–1989
+DIRECTOR TÉCNICO: JOSÉ YUDICA
+==================================================
+
+1. Norberto Scoponi
+Posición: Arquero
+Aura: 1
+Ataque: 1
+Defensa: 1
+Efecto: Provocar
+Descripción: El rival debe atacar primero a esta carta.
+
+2. Fabián Basualdo
+Posición: Lateral derecho
+Aura: 2
+Ataque: 2
+Defensa: 2
+Efecto: Ninguno
+
+3. Jorge Theiler
+Posición: Primer marcador central
+Aura: 5
+Ataque: 2
+Defensa: 4
+Efecto: Provocar
+Descripción: El rival debe atacar primero a esta carta.
+
+4. Jorge Pautasso
+Posición: Segundo marcador central
+Aura: 4
+Ataque: 2
+Defensa: 3
+Efecto: Provocar
+Descripción: El rival debe atacar primero a esta carta.
+
+5. Roberto Sensini
+Posición: Lateral izquierdo
+Aura: 4
+Ataque: 3
+Defensa: 3
+Efecto: Ninguno
+
+6. Juan Manuel Llop
+Posición: Volante central
+Aura: 5
+Ataque: 3
+Defensa: 3
+Efecto: Grito defensivo
+Descripción: Un aliado recibe +1 Defensa.
+
+7. Gerardo Martino
+Posición: Volante derecho
+Aura: 6
+Ataque: 4
+Defensa: 3
+Efecto: Grito ofensivo
+Descripción: Un aliado recibe +1 Ataque.
+
+8. Miguel Fullana
+Posición: Volante izquierdo
+Aura: 2
+Ataque: 2
+Defensa: 2
+Efecto: Ninguno
+
+9. Gabriel Batistuta
+Posición: Extremo derecho
+Aura: 9
+Ataque: 6
+Defensa: 3
+Efecto: Carga
+Descripción: Puede atacar el turno en que entra en juego.
+
+10. Gustavo Dezotti
+Posición: Centrodelantero
+Aura: 4
+Ataque: 4
+Defensa: 2
+Efecto: Ninguno
+
+11. Abel Balbo
+Posición: Extremo izquierdo
+Aura: 7
+Ataque: 4
+Defensa: 3
+Efecto: Carga
+Descripción: Puede atacar el turno en que entra en juego.
+
+12. Fernando Gamboa
+Posición: Primer marcador central
+Aura: 6
+Ataque: 3
+Defensa: 4
+Efecto: Provocar
+Descripción: El rival debe atacar primero a esta carta.
+
+13. Ariel Cozzoni
+Posición: Centrodelantero
+Aura: 3
+Ataque: 1
+Defensa: 2
+Efecto: Carga
+Descripción: Puede atacar el turno en que entra en juego.
+
+14. Mauricio Pochettino
+Posición: Segundo marcador central
+Aura: 3
+Ataque: 3
+Defensa: 2
+Efecto: Ninguno
+
+15. Julio Saldaña
+Posición: Volante derecho
+Aura: 3
+Ataque: 1
+Defensa: 2
+Efecto: Robar una carta
+Descripción: Permite robar una carta adicional.
+
+DIRECTOR TÉCNICO: JOSÉ YUDICA
+Poder: Juego directo
+Costo: 2 Aura
+Descripción: Un futbolista aliado recibe +2 Ataque durante el turno actual.
+
+
+==================================================
+TEMPORADA 1990–1999
+DIRECTOR TÉCNICO: MARCELO BIELSA
+==================================================
+
+1. Sebastián Cejas
+Posición: Arquero
+Aura: 1
+Ataque: 1
+Defensa: 1
+Efecto: Provocar
+Descripción: El rival debe atacar primero a esta carta.
+
+2. Diego Crosa
+Posición: Lateral derecho
+Aura: 3
+Ataque: 3
+Defensa: 2
+Efecto: Ninguno
+
+3. Eduardo Berizzo
+Posición: Primer marcador central
+Aura: 5
+Ataque: 3
+Defensa: 3
+Efecto: Provocar
+Descripción: El rival debe atacar primero a esta carta.
+
+4. Ricardo Lunari
+Posición: Volante derecho
+Aura: 4
+Ataque: 3
+Defensa: 2
+Efecto: Grito ofensivo
+Descripción: Un aliado recibe +1 Ataque.
+
+5. Juan Pablo Vojvoda
+Posición: Lateral izquierdo
+Aura: 2
+Ataque: 2
+Defensa: 2
+Efecto: Ninguno
+
+6. Alfredo Berti
+Posición: Volante central
+Aura: 5
+Ataque: 3
+Defensa: 3
+Efecto: Grito defensivo
+Descripción: Un aliado recibe +1 Defensa.
+
+7. Diego Maradona
+Posición: Volante derecho
+Aura: 10
+Ataque: 6
+Defensa: 4
+Efecto: Robar una carta
+Descripción: Permite robar una carta adicional.
+
+8. Damián Manso
+Posición: Volante izquierdo
+Aura: 4
+Ataque: 3
+Defensa: 2
+Efecto: Grito ofensivo
+Descripción: Un aliado recibe +1 Ataque.
+
+9. Julio César Zamora
+Posición: Extremo derecho
+Aura: 7
+Ataque: 4
+Defensa: 3
+Efecto: Carga
+Descripción: Puede atacar el turno en que entra en juego.
+
+10. Alfredo Mendoza
+Posición: Centrodelantero
+Aura: 3
+Ataque: 3
+Defensa: 2
+Efecto: Ninguno
+
+11. Cristian Domizzi
+Posición: Extremo izquierdo
+Aura: 4
+Ataque: 2
+Defensa: 2
+Efecto: Carga
+Descripción: Puede atacar el turno en que entra en juego.
+
+12. Walter Samuel
+Posición: Primer marcador central
+Aura: 6
+Ataque: 3
+Defensa: 4
+Efecto: Provocar
+Descripción: El rival debe atacar primero a esta carta.
+
+13. Lionel Scaloni
+Posición: Lateral izquierdo
+Aura: 2
+Ataque: 2
+Defensa: 2
+Efecto: Ninguno
+
+14. Gustavo Raggio
+Posición: Defensor central
+Aura: 6
+Ataque: 4
+Defensa: 4
+Efecto: Ninguno
+
+15. Luis Islas
+Posición: Arquero
+Aura: 3
+Ataque: 1
+Defensa: 3
+Efecto: Provocar
+Descripción: El rival debe atacar primero a esta carta.
+
+DIRECTOR TÉCNICO: MARCELO BIELSA
+Poder: Presión alta
+Costo: 2 Aura
+Descripción: Un futbolista rival seleccionado recibe -1 Ataque y -1 Defensa durante el turno actual.
+
+
+==================================================
+TEMPORADA 2000–2009
+DIRECTOR TÉCNICO: AMÉRICO RUBÉN GALLEGO
+==================================================
+
+1. Justo Villar
+Posición: Arquero
+Aura: 1
+Ataque: 1
+Defensa: 1
+Efecto: Provocar
+Descripción: El rival debe atacar primero a esta carta.
+
+2. Luciano Vella
+Posición: Lateral derecho
+Aura: 2
+Ataque: 2
+Defensa: 2
+Efecto: Ninguno
+
+3. Julián Maidana
+Posición: Primer marcador central
+Aura: 6
+Ataque: 3
+Defensa: 4
+Efecto: Provocar
+Descripción: El rival debe atacar primero a esta carta.
+
+4. Sebastián Domínguez
+Posición: Segundo marcador central
+Aura: 4
+Ataque: 3
+Defensa: 3
+Efecto: Ninguno
+
+5. Germán Ré
+Posición: Lateral izquierdo
+Aura: 3
+Ataque: 2
+Defensa: 2
+Efecto: Grito defensivo
+Descripción: Un aliado recibe +1 Defensa.
+
+6. Fernando Belluschi
+Posición: Volante derecho
+Aura: 6
+Ataque: 4
+Defensa: 3
+Efecto: Grito ofensivo
+Descripción: Un aliado recibe +1 Ataque.
+
+7. Ariel Rosada
+Posición: Volante central
+Aura: 4
+Ataque: 3
+Defensa: 3
+Efecto: Ninguno
+
+8. Guillermo Marino
+Posición: Volante izquierdo
+Aura: 3
+Ataque: 1
+Defensa: 2
+Efecto: Robar una carta
+Descripción: Permite robar una carta adicional.
+
+9. Ariel Ortega
+Posición: Enganche
+Aura: 9
+Ataque: 5
+Defensa: 4
+Efecto: Robar una carta
+Descripción: Permite robar una carta adicional.
+
+10. Cristian "Ogro" Fabbiani
+Posición: Centrodelantero
+Aura: 2
+Ataque: 2
+Defensa: 2
+Efecto: Ninguno
+
+11. Joaquín Boghossian
+Posición: Centrodelantero
+Aura: 5
+Ataque: 3
+Defensa: 2
+Efecto: Carga
+Descripción: Puede atacar el turno en que entra en juego.
+
+12. Rolando Schiavi
+Posición: Primer marcador central
+Aura: 7
+Ataque: 3
+Defensa: 5
+Efecto: Provocar
+Descripción: El rival debe atacar primero a esta carta.
+
+13. Mauro Formica
+Posición: Enganche
+Aura: 5
+Ataque: 3
+Defensa: 3
+Efecto: Grito ofensivo
+Descripción: Un aliado recibe +1 Ataque.
+
+14. Óscar Cardozo
+Posición: Centrodelantero
+Aura: 4
+Ataque: 2
+Defensa: 2
+Efecto: Carga
+Descripción: Puede atacar el turno en que entra en juego.
+
+15. Leonel Vangioni
+Posición: Lateral izquierdo
+Aura: 3
+Ataque: 2
+Defensa: 2
+Efecto: Grito defensivo
+Descripción: Un aliado recibe +1 Defensa.
+
+DIRECTOR TÉCNICO: AMÉRICO RUBÉN GALLEGO
+Poder: Convocar un suplente
+Costo: 2 Aura
+Descripción: Invoca un futbolista auxiliar 1/1 que ocupa un espacio en cancha y no puede atacar durante el turno en que entra.
+
+
+==================================================
+TEMPORADA 2010–2019
+DIRECTOR TÉCNICO: GERARDO MARTINO
+==================================================
+
+1. Nahuel Guzmán
+Posición: Arquero
+Aura: 1
+Ataque: 1
+Defensa: 1
+Efecto: Provocar
+Descripción: El rival debe atacar primero a esta carta.
+
+2. Marcos Cáceres
+Posición: Lateral derecho
+Aura: 2
+Ataque: 2
+Defensa: 2
+Efecto: Ninguno
+
+3. Santiago Vergini
+Posición: Primer marcador central
+Aura: 5
+Ataque: 2
+Defensa: 4
+Efecto: Provocar
+Descripción: El rival debe atacar primero a esta carta.
+
+4. Rinaldo Cruzado
+Posición: Volante izquierdo
+Aura: 3
+Ataque: 2
+Defensa: 2
+Efecto: Grito ofensivo
+Descripción: Un aliado recibe +1 Ataque.
+
+5. Milton Casco
+Posición: Lateral izquierdo
+Aura: 3
+Ataque: 2
+Defensa: 3
+Efecto: Ninguno
+
+6. Hernán Villalba
+Posición: Volante central
+Aura: 6
+Ataque: 3
+Defensa: 4
+Efecto: Grito defensivo
+Descripción: Un aliado recibe +1 Defensa.
+
+7. Pablo Pérez
+Posición: Volante derecho
+Aura: 5
+Ataque: 3
+Defensa: 3
+Efecto: Grito ofensivo
+Descripción: Un aliado recibe +1 Ataque.
+
+8. Víctor Figueroa
+Posición: Volante izquierdo
+Aura: 4
+Ataque: 2
+Defensa: 2
+Efecto: Robar una carta
+Descripción: Permite robar una carta adicional.
+
+9. Éver Banega
+Posición: Volante derecho
+Aura: 8
+Ataque: 4
+Defensa: 4
+Efecto: Robar una carta
+Descripción: Permite robar una carta adicional.
+
+10. David Trezeguet
+Posición: Centrodelantero
+Aura: 4
+Ataque: 2
+Defensa: 2
+Efecto: Carga
+Descripción: Puede atacar el turno en que entra en juego.
+
+11. Lucas Bernardi
+Posición: Volante izquierdo
+Aura: 4
+Ataque: 2
+Defensa: 3
+Efecto: Grito defensivo
+Descripción: Un aliado recibe +1 Defensa.
+
+12. Ignacio Scocco
+Posición: Delantero
+Aura: 8
+Ataque: 5
+Defensa: 3
+Efecto: Carga
+Descripción: Puede atacar el turno en que entra en juego.
+
+13. Maximiliano Rodríguez
+Posición: Volante derecho
+Aura: 6
+Ataque: 4
+Defensa: 3
+Efecto: Grito ofensivo
+Descripción: Un aliado recibe +1 Ataque.
+
+14. Diego Mateo
+Posición: Volante izquierdo
+Aura: 2
+Ataque: 2
+Defensa: 2
+Efecto: Ninguno
+
+15. Gabriel Heinze
+Posición: Segundo marcador central
+Aura: 3
+Ataque: 1
+Defensa: 3
+Efecto: Provocar
+Descripción: El rival debe atacar primero a esta carta.
+
+DIRECTOR TÉCNICO: GERARDO MARTINO
+Poder: Salir a presionar
+Costo: 2 Aura
+Descripción: El director técnico recibe +1 Ataque y +1 Armadura durante el turno actual.
+
+
+==================================================
+RESUMEN GENERAL
+==================================================
+
+Cantidad de décadas: 5
+Futbolistas por década: 15
+Total de futbolistas: 75
+Cartas por mazo: 30
+Método: Duplicar los 15 futbolistas de cada década.
+
+DISTRIBUCIÓN DE AURA POR DÉCADA:
+
+Aura 1: 1 futbolista
+Aura 2: 2 futbolistas
+Aura 3: 3 futbolistas
+Aura 4: 3 futbolistas
+Aura 5: 2 futbolistas
+Aura 6: 2 futbolistas
+Aura 7 o más: 2 futbolistas
+
+FIN DEL CATÁLOGO

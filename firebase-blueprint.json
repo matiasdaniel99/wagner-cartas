@@ -1,0 +1,204 @@
+{
+  "entities": {
+    "CloudUserAccount": {
+      "title": "CloudUserAccount",
+      "description": "Private authenticated player account metadata and synced preferences.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the account owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified Google account email address.",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Google account display name.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "soundEnabled": {
+          "type": "boolean",
+          "description": "Global match sound preference."
+        },
+        "activeProfileId": {
+          "type": "string",
+          "description": "Currently selected profile slot ID (slot-1, slot-2, slot-3, or empty).",
+          "maxLength": 32,
+          "pattern": "^(slot-[123])?$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "soundEnabled",
+        "activeProfileId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudProfileSave": {
+      "title": "CloudProfileSave",
+      "description": "Player career save slot synced to the cloud (cards, coaches, decks, Tower, Story, stats, history).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "id": {
+          "type": "string",
+          "description": "Slot document ID matching slot-1, slot-2, or slot-3.",
+          "minLength": 6,
+          "maxLength": 32,
+          "pattern": "^slot-[123]$"
+        },
+        "slotNumber": {
+          "type": "number",
+          "description": "Slot index (1, 2, or 3)."
+        },
+        "name": {
+          "type": "string",
+          "description": "In-game manager profile name.",
+          "minLength": 2,
+          "maxLength": 24
+        },
+        "clubId": {
+          "type": "string",
+          "description": "Active coach club ID.",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "seasonId": {
+          "type": "string",
+          "description": "Base starter season ID.",
+          "minLength": 1,
+          "maxLength": 48,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "avatarPhotoId": {
+          "type": "string",
+          "description": "Short reference key for profile avatar.",
+          "maxLength": 64
+        },
+        "favoriteScope": {
+          "type": "string",
+          "description": "Preferred scope identifier.",
+          "maxLength": 32
+        },
+        "unlockedCardIds": {
+          "type": "array",
+          "description": "IDs of unlocked player card templates."
+        },
+        "unlockedCoachIds": {
+          "type": "array",
+          "description": "IDs of unlocked coach templates."
+        },
+        "decks": {
+          "type": "array",
+          "description": "Player custom 30-card decks."
+        },
+        "activeDeckId": {
+          "type": "string",
+          "description": "Currently equipped deck ID.",
+          "maxLength": 64
+        },
+        "towerClearedSeasonIds": {
+          "type": "array",
+          "description": "Cleared seasons in La Torre 8x5."
+        },
+        "storyCampaign": {
+          "type": "object",
+          "description": "Optional Modo Historia progression state."
+        },
+        "tutorialCompleted": {
+          "type": "boolean",
+          "description": "Whether the guided tutorial was completed."
+        },
+        "tutorialTrophyUnlocked": {
+          "type": "boolean",
+          "description": "Whether the tutorial debut trophy was earned."
+        },
+        "stats": {
+          "type": "object",
+          "description": "Aggregate career match statistics."
+        },
+        "matchHistory": {
+          "type": "array",
+          "description": "Recent match summary entries (bounded to 30)."
+        },
+        "chronicles": {
+          "type": "array",
+          "description": "Recent El Gráfico match chronicles (bounded to 10)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "id",
+        "slotNumber",
+        "name",
+        "clubId",
+        "seasonId",
+        "unlockedCardIds",
+        "unlockedCoachIds",
+        "decks",
+        "activeDeckId",
+        "towerClearedSeasonIds",
+        "tutorialCompleted",
+        "tutorialTrophyUnlocked",
+        "stats",
+        "matchHistory",
+        "chronicles",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/CloudUserAccount"
+      },
+      "description": "Private user account root storing Google email, display name, and global sound/slot settings."
+    },
+    "/users/{userId}/profiles/{slotId}": {
+      "schema": {
+        "$ref": "#/entities/CloudProfileSave"
+      },
+      "description": "Up to 3 career save slots belonging exclusively to the authenticated user."
+    }
+  }
+}

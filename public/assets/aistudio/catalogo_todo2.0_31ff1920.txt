@@ -1,0 +1,599 @@
+ROSARIO CENTRAL
+CATÁLOGO HISTÓRICO DE CARTAS
+Revisión de equilibrio: curva de Aura económica
+
+Reglas de estadísticas:
+Ataque: 0 a 6.
+Defensa: 0 a 6.
+
+Costos de efectos:
+Sin efecto: 0.
+Provocar: 1.
+Grito +1 Ataque: 1.
+Grito +1 Defensa: 1.
+Estertor: 1.
+Carga: 2.
+Robar una carta: 2.
+
+Fórmula:
+Aura = Ataque + Defensa + costo del efecto − 2.
+
+━━━━━━━━━━━━━━━━━━━━
+TEMPORADA 1970–1979
+━━━━━━━━━━━━━━━━━━━━
+
+1. Carlos Biasutto
+Posición: Arquero
+Ataque: 1
+Defensa: 1
+Efecto: Provocar
+Aura: 1
+
+2. José Jorge González
+Posición: Lateral derecho
+Ataque: 3
+Defensa: 4
+Efecto: Grito +1 Defensa
+Aura: 6
+
+3. Aurelio Pascuttini
+Posición: Defensor central
+Ataque: 2
+Defensa: 4
+Efecto: Grito +1 Defensa
+Aura: 5
+
+4. Daniel Killer
+Posición: Defensor central
+Ataque: 3
+Defensa: 4
+Efecto: Provocar
+Aura: 6
+
+5. Mario Killer
+Posición: Lateral izquierdo
+Ataque: 2
+Defensa: 2
+Efecto: Sin efecto
+Aura: 2
+
+6. Carlos Aimar
+Posición: Mediocampista derecho
+Ataque: 4
+Defensa: 2
+Efecto: Grito +1 Ataque
+Aura: 5
+
+7. Ángel Landucci
+Posición: Mediocampista central
+Ataque: 3
+Defensa: 1
+Efecto: Grito +1 Ataque
+Aura: 3
+
+8. Aldo Pedro Poy
+Posición: Mediocampista izquierdo
+Ataque: 4
+Defensa: 1
+Efecto: Estertor
+Aura: 4
+
+9. Ramón Bóveda
+Posición: Extremo
+Ataque: 5
+Defensa: 1
+Efecto: Sin efecto
+Aura: 4
+
+10. Mario Alberto Kempes
+Posición: Delantero
+Ataque: 6
+Defensa: 4
+Efecto: Sin efecto
+Aura: 8
+
+11. Roberto Gramajo
+Posición: Extremo
+Ataque: 3
+Defensa: 1
+Efecto: Carga
+Aura: 4
+
+12. Miguel Ángel Russo
+Posición: Mediocampista central
+Ataque: 3
+Defensa: 1
+Efecto: Grito +1 Defensa
+Aura: 3
+
+13. Jorge Carrascosa
+Posición: Lateral izquierdo
+Ataque: 2
+Defensa: 1
+Efecto: Grito +1 Defensa
+Aura: 2
+
+14. Roberto Cabral
+Posición: Delantero
+Ataque: 5
+Defensa: 2
+Efecto: Carga
+Aura: 7
+
+15. Eduardo Solari
+Posición: Mediocampista derecho
+Ataque: 3
+Defensa: 1
+Efecto: Grito +1 Ataque
+Aura: 3
+
+DIRECTOR TÉCNICO
+Carlos Timoteo Griguol
+
+Poder: Bloque compacto
+Costo: 2 Aura
+Efecto: Todos los futbolistas aliados en cancha reciben +1 Defensa hasta el comienzo del siguiente turno propio.
+
+━━━━━━━━━━━━━━━━━━━━
+TEMPORADA 1980–1989
+━━━━━━━━━━━━━━━━━━━━
+
+1. Daniel Carnevali
+Posición: Arquero
+Ataque: 1
+Defensa: 1
+Efecto: Provocar
+Aura: 1
+
+2. Hernán Díaz
+Posición: Lateral derecho
+Ataque: 4
+Defensa: 3
+Efecto: Grito +1 Ataque
+Aura: 6
+
+3. Edgardo Bauza
+Posición: Defensor central
+Ataque: 4
+Defensa: 5
+Efecto: Estertor
+Aura: 8
+
+4. Oscar Craiyacich
+Posición: Defensor central
+Ataque: 2
+Defensa: 1
+Efecto: Grito +1 Defensa
+Aura: 2
+
+5. Jorge Balbis
+Posición: Defensor central
+Ataque: 3
+Defensa: 3
+Efecto: Provocar
+Aura: 5
+
+6. José Luis Gaitán
+Posición: Mediocampista derecho
+Ataque: 3
+Defensa: 2
+Efecto: Grito +1 Ataque
+Aura: 4
+
+7. Adelqui Cornaglia
+Posición: Mediocampista central
+Ataque: 2
+Defensa: 1
+Efecto: Grito +1 Defensa
+Aura: 2
+
+8. Eduardo Bacas
+Posición: Mediocampista izquierdo
+Ataque: 4
+Defensa: 1
+Efecto: Grito +1 Ataque
+Aura: 4
+
+9. Roberto Gasparini
+Posición: Enganche
+Ataque: 5
+Defensa: 2
+Efecto: Robar una carta
+Aura: 7
+
+10. Osvaldo Escudero
+Posición: Delantero
+Ataque: 3
+Defensa: 1
+Efecto: Carga
+Aura: 4
+
+11. Víctor Marchetti
+Posición: Delantero
+Ataque: 5
+Defensa: 1
+Efecto: Estertor
+Aura: 5
+
+12. Ariel Cuffaro Russo
+Posición: Defensor central
+Ataque: 2
+Defensa: 2
+Efecto: Provocar
+Aura: 3
+
+13. Félix Orte
+Posición: Extremo
+Ataque: 2
+Defensa: 1
+Efecto: Carga
+Aura: 3
+
+14. Alfredo Killer
+Posición: Defensor central
+Ataque: 2
+Defensa: 5
+Efecto: Grito +1 Defensa
+Aura: 6
+
+15. Hugo Galloni
+Posición: Mediocampista derecho
+Ataque: 3
+Defensa: 1
+Efecto: Grito +1 Ataque
+Aura: 3
+
+DIRECTOR TÉCNICO
+Ángel Tulio Zof
+
+Poder: Juego directo
+Costo: 2 Aura
+Efecto: Un futbolista aliado recibe +2 Ataque durante el turno actual.
+
+━━━━━━━━━━━━━━━━━━━━
+TEMPORADA 1990–1999
+━━━━━━━━━━━━━━━━━━━━
+
+1. Roberto Bonano
+Posición: Arquero
+Ataque: 1
+Defensa: 1
+Efecto: Provocar
+Aura: 1
+
+2. Diego Ordóñez
+Posición: Lateral derecho
+Ataque: 2
+Defensa: 1
+Efecto: Grito +1 Defensa
+Aura: 2
+
+3. Federico Lussenhoff
+Posición: Defensor central
+Ataque: 3
+Defensa: 2
+Efecto: Estertor
+Aura: 4
+
+4. Maximiliano Cuberas
+Posición: Defensor central
+Ataque: 2
+Defensa: 3
+Efecto: Provocar
+Aura: 4
+
+5. Juan Ramón Jara
+Posición: Lateral izquierdo
+Ataque: 3
+Defensa: 1
+Efecto: Grito +1 Ataque
+Aura: 3
+
+6. Eduardo "Chacho" Coudet
+Posición: Mediocampista derecho
+Ataque: 5
+Defensa: 1
+Efecto: Grito +1 Ataque
+Aura: 5
+
+7. Omar Palma
+Posición: Mediocampista central
+Ataque: 3
+Defensa: 1
+Efecto: Robar una carta
+Aura: 4
+
+8. Daniele "Dany" Fagiani
+Posición: Mediocampista izquierdo
+Ataque: 3
+Defensa: 1
+Efecto: Grito +1 Defensa
+Aura: 3
+
+9. Rubén "Polillita" Da Silva
+Posición: Enganche
+Ataque: 5
+Defensa: 1
+Efecto: Robar una carta
+Aura: 6
+
+10. Marcelo Delgado
+Posición: Delantero
+Ataque: 5
+Defensa: 1
+Efecto: Carga
+Aura: 6
+
+11. Martín Cardetti
+Posición: Delantero
+Ataque: 6
+Defensa: 2
+Efecto: Estertor
+Aura: 7
+
+12. Hernán Castellano
+Posición: Arquero
+Ataque: 1
+Defensa: 2
+Efecto: Provocar
+Aura: 2
+
+13. Roberto Abbondanzieri
+Posición: Arquero
+Ataque: 1
+Defensa: 6
+Efecto: Provocar
+Aura: 8
+
+14. José Luis Rodríguez
+Posición: Delantero
+Ataque: 4
+Defensa: 1
+Efecto: Carga
+Aura: 5
+
+15. Raúl Gordillo
+Posición: Mediocampista central
+Ataque: 3
+Defensa: 1
+Efecto: Grito +1 Ataque
+Aura: 3
+
+DIRECTOR TÉCNICO
+Edgardo Bauza
+
+Poder: Presión alta
+Costo: 2 Aura
+Efecto: Un futbolista rival seleccionado recibe -1 Ataque y -1 Defensa durante el turno actual.
+
+━━━━━━━━━━━━━━━━━━━━
+TEMPORADA 2000–2009
+━━━━━━━━━━━━━━━━━━━━
+
+1. Julio César Gaona
+Posición: Arquero
+Ataque: 1
+Defensa: 1
+Efecto: Provocar
+Aura: 1
+
+2. Gustavo Barros Schelotto
+Posición: Mediocampista central
+Ataque: 3
+Defensa: 1
+Efecto: Grito +1 Ataque
+Aura: 3
+
+3. Daniel "Cata" Díaz
+Posición: Defensor central
+Ataque: 3
+Defensa: 1
+Efecto: Provocar
+Aura: 3
+
+4. Horacio Carbonari
+Posición: Defensor central
+Ataque: 3
+Defensa: 1
+Efecto: Estertor
+Aura: 3
+
+5. Emiliano Papa
+Posición: Lateral izquierdo
+Ataque: 2
+Defensa: 1
+Efecto: Grito +1 Defensa
+Aura: 2
+
+6. Ezequiel González
+Posición: Mediocampista derecho
+Ataque: 4
+Defensa: 1
+Efecto: Robar una carta
+Aura: 5
+
+7. Cristian "Kily" González
+Posición: Mediocampista izquierdo
+Ataque: 5
+Defensa: 1
+Efecto: Grito +1 Ataque
+Aura: 5
+
+8. Ángel Di María
+Posición: Extremo
+Ataque: 6
+Defensa: 2
+Efecto: Carga
+Aura: 8
+
+9. Luciano Figueroa
+Posición: Delantero
+Ataque: 6
+Defensa: 3
+Efecto: Estertor
+Aura: 8
+
+10. César Delgado
+Posición: Delantero
+Ataque: 5
+Defensa: 1
+Efecto: Carga
+Aura: 6
+
+11. Juan Antonio Pizzi
+Posición: Delantero
+Ataque: 4
+Defensa: 1
+Efecto: Grito +1 Ataque
+Aura: 4
+
+12. Pablo "Vitamina" Sánchez
+Posición: Mediocampista izquierdo
+Ataque: 3
+Defensa: 1
+Efecto: Robar una carta
+Aura: 4
+
+13. Ronald Raldes
+Posición: Defensor central
+Ataque: 3
+Defensa: 4
+Efecto: Grito +1 Defensa
+Aura: 6
+
+14. Germán Rivarola
+Posición: Lateral izquierdo
+Ataque: 2
+Defensa: 1
+Efecto: Grito +1 Ataque
+Aura: 2
+
+15. Damián Díaz
+Posición: Enganche
+Ataque: 3
+Defensa: 1
+Efecto: Robar una carta
+Aura: 4
+
+DIRECTOR TÉCNICO
+Miguel Ángel Russo
+
+Poder: Convocar un suplente
+Costo: 2 Aura
+Efecto: Invoca un futbolista auxiliar 1/1 que ocupa un espacio de cancha. No puede atacar durante el turno en que es invocado.
+
+━━━━━━━━━━━━━━━━━━━━
+TEMPORADA 2010–2019
+━━━━━━━━━━━━━━━━━━━━
+
+1. Mauricio Caranta
+Posición: Arquero
+Ataque: 1
+Defensa: 1
+Efecto: Provocar
+Aura: 1
+
+2. Paulo Ferrari
+Posición: Lateral derecho
+Ataque: 3
+Defensa: 1
+Efecto: Grito +1 Defensa
+Aura: 3
+
+3. Alejandro Donatti
+Posición: Defensor central
+Ataque: 3
+Defensa: 2
+Efecto: Estertor
+Aura: 4
+
+4. Javier Pinola
+Posición: Defensor central
+Ataque: 3
+Defensa: 2
+Efecto: Grito +1 Defensa
+Aura: 4
+
+5. Nahuel Molina
+Posición: Lateral derecho
+Ataque: 3
+Defensa: 1
+Efecto: Grito +1 Ataque
+Aura: 3
+
+6. Hernán Encina
+Posición: Mediocampista derecho
+Ataque: 2
+Defensa: 1
+Efecto: Grito +1 Ataque
+Aura: 2
+
+7. Leonardo Gil
+Posición: Mediocampista central
+Ataque: 4
+Defensa: 1
+Efecto: Grito +1 Defensa
+Aura: 4
+
+8. Franco Cervi
+Posición: Mediocampista izquierdo
+Ataque: 4
+Defensa: 1
+Efecto: Carga
+Aura: 5
+
+9. Giovani Lo Celso
+Posición: Enganche
+Ataque: 5
+Defensa: 2
+Efecto: Robar una carta
+Aura: 7
+
+10. Marco Ruben
+Posición: Delantero
+Ataque: 6
+Defensa: 3
+Efecto: Estertor
+Aura: 8
+
+11. Sebastián Abreu
+Posición: Delantero
+Ataque: 4
+Defensa: 1
+Efecto: Carga
+Aura: 5
+
+12. Jesús Méndez
+Posición: Mediocampista central
+Ataque: 3
+Defensa: 1
+Efecto: Grito +1 Ataque
+Aura: 3
+
+13. Damián Musto
+Posición: Mediocampista central
+Ataque: 2
+Defensa: 1
+Efecto: Grito +1 Defensa
+Aura: 2
+
+14. Fernando Zampedri
+Posición: Delantero
+Ataque: 5
+Defensa: 2
+Efecto: Estertor
+Aura: 6
+
+15. Jorge "Fatura" Broun
+Posición: Arquero
+Ataque: 1
+Defensa: 6
+Efecto: Provocar
+Aura: 6
+
+DIRECTOR TÉCNICO
+Eduardo "Chacho" Coudet
+
+Poder: Salir a presionar
+Costo: 2 Aura
+Efecto: El director técnico recibe +1 Ataque y +1 Armadura durante el turno actual.

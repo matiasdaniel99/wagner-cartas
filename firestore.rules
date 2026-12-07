@@ -1,0 +1,220 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isSignedIn()
+        && request.auth.uid == userId
+        && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSlotId(slotId) {
+      return slotId is string && slotId.size() == 6 && slotId.matches('^slot-[123]$');
+    }
+
+    function isValidStringList(listVal, maxItems) {
+      return listVal is list
+        && listVal.size() <= maxItems
+        && (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= 64));
+    }
+
+    function isValidStats(stats) {
+      return stats is map
+        && stats.keys().hasAll(['matchesPlayed', 'wins', 'losses', 'draws', 'totalDamageDealt', 'totalCardsPlayed'])
+        && stats.keys().hasOnly(['matchesPlayed', 'wins', 'losses', 'draws', 'totalDamageDealt', 'totalCardsPlayed'])
+        && stats.matchesPlayed is int && stats.matchesPlayed >= 0
+        && stats.wins is int && stats.wins >= 0
+        && stats.losses is int && stats.losses >= 0
+        && stats.draws is int && stats.draws >= 0
+        && stats.totalDamageDealt is int && stats.totalDamageDealt >= 0
+        && stats.totalCardsPlayed is int && stats.totalCardsPlayed >= 0;
+    }
+
+    function isValidStoryCampaign(story) {
+      return story is map
+        && story.keys().hasAll(['difficulty', 'startedAt', 'clearedSeasonIds', 'introSeenDecades', 'unlockedTrophyIds'])
+        && story.keys().hasOnly(['difficulty', 'startedAt', 'clearedSeasonIds', 'introSeenDecades', 'seenBriefingSeasonIds', 'unlockedTrophyIds'])
+        && story.difficulty in ['facil', 'mediano', 'dificil']
+        && story.startedAt is string && story.startedAt.size() <= 40
+        && isValidStringList(story.clearedSeasonIds, 60)
+        && story.introSeenDecades is list && story.introSeenDecades.size() <= 10
+        && isValidStringList(story.unlockedTrophyIds, 20)
+        && (!story.keys().hasAny(['seenBriefingSeasonIds']) || isValidStringList(story.seenBriefingSeasonIds, 60));
+    }
+
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'soundEnabled', 'activeProfileId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'soundEnabled', 'activeProfileId', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.email == request.auth.token.email
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.soundEnabled is bool
+        && data.activeProfileId is string && data.activeProfileId.size() <= 32 && data.activeProfileId.matches('^(slot-[123])?$')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProfileSave(data, userId, slotId) {
+      return data.keys().hasAll([
+          'uid',
+          'id',
+          'slotNumber',
+          'name',
+          'clubId',
+          'seasonId',
+          'unlockedCardIds',
+          'unlockedCoachIds',
+          'decks',
+          'activeDeckId',
+          'towerClearedSeasonIds',
+          'tutorialCompleted',
+          'tutorialTrophyUnlocked',
+          'stats',
+          'matchHistory',
+          'chronicles',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'id',
+          'slotNumber',
+          'name',
+          'clubId',
+          'seasonId',
+          'avatarPhotoId',
+          'favoriteScope',
+          'unlockedCardIds',
+          'unlockedCoachIds',
+          'decks',
+          'activeDeckId',
+          'towerClearedSeasonIds',
+          'storyCampaign',
+          'tutorialCompleted',
+          'tutorialTrophyUnlocked',
+          'stats',
+          'matchHistory',
+          'chronicles',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && isValidSlotId(data.id)
+        && data.id == slotId
+        && data.slotNumber is int && data.slotNumber >= 1 && data.slotNumber <= 3
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 24
+        && isValidId(data.clubId) && data.clubId.size() <= 32
+        && isValidId(data.seasonId) && data.seasonId.size() <= 48
+        && (!data.keys().hasAny(['avatarPhotoId']) || (data.avatarPhotoId is string && data.avatarPhotoId.size() <= 64))
+        && (!data.keys().hasAny(['favoriteScope']) || (data.favoriteScope is string && data.favoriteScope.size() <= 32))
+        && isValidStringList(data.unlockedCardIds, 700)
+        && isValidStringList(data.unlockedCoachIds, 60)
+        && data.decks is list && data.decks.size() <= 15 && (data.decks.size() == 0 || data.decks[0] is map)
+        && data.activeDeckId is string && data.activeDeckId.size() <= 64
+        && isValidStringList(data.towerClearedSeasonIds, 60)
+        && (!data.keys().hasAny(['storyCampaign']) || isValidStoryCampaign(data.storyCampaign))
+        && data.tutorialCompleted is bool
+        && data.tutorialTrophyUnlocked is bool
+        && isValidStats(data.stats)
+        && data.matchHistory is list && data.matchHistory.size() <= 30 && (data.matchHistory.size() == 0 || data.matchHistory[0] is map)
+        && data.chronicles is list && data.chronicles.size() <= 10 && (data.chronicles.size() == 0 || data.chronicles[0] is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isVerifiedOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'soundEnabled', 'activeProfileId', 'updatedAt']);
+      allow delete: if false;
+
+      match /profiles/{slotId} {
+        allow get: if isValidId(userId)
+          && isValidSlotId(slotId)
+          && isVerifiedOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow list: if isValidId(userId)
+          && isVerifiedOwner(userId)
+          && resource.data.uid == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidSlotId(slotId)
+          && isVerifiedOwner(userId)
+          && isValidProfileSave(incoming(), userId, slotId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId)
+          && isValidSlotId(slotId)
+          && isVerifiedOwner(userId)
+          && isValidProfileSave(incoming(), userId, slotId)
+          && incoming().uid == existing().uid
+          && incoming().id == existing().id
+          && incoming().slotNumber == existing().slotNumber
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name',
+            'clubId',
+            'seasonId',
+            'avatarPhotoId',
+            'favoriteScope',
+            'unlockedCardIds',
+            'unlockedCoachIds',
+            'decks',
+            'activeDeckId',
+            'towerClearedSeasonIds',
+            'storyCampaign',
+            'tutorialCompleted',
+            'tutorialTrophyUnlocked',
+            'stats',
+            'matchHistory',
+            'chronicles',
+            'updatedAt'
+          ]);
+        allow delete: if isValidId(userId)
+          && isValidSlotId(slotId)
+          && isVerifiedOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId));
+      }
+    }
+  }
+}

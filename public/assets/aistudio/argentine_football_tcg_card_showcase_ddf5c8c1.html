@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TCG Fútbol Argentino - Visualizador y Simulador</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Montserrat:wght@400;600;800;900&family=Teko:wght@600;700&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background-color: #080a0f;
+            color: #e2e8f0;
+            overflow-x: hidden;
+        }
+
+        .font-card-title {
+            font-family: 'Cinzel', serif;
+        }
+
+        .font-card-stats {
+            font-family: 'Teko', sans-serif;
+            letter-spacing: 1px;
+        }
+
+        /* Stadium Atmosphere Dynamic Background */
+        .stadium-bg {
+            background: 
+                radial-gradient(circle at 50% 20%, rgba(30, 64, 175, 0.25) 0%, transparent 60%),
+                radial-gradient(circle at 10% 80%, rgba(220, 38, 38, 0.15) 0%, transparent 50%),
+                radial-gradient(circle at 90% 80%, rgba(234, 179, 8, 0.15) 0%, transparent 50%),
+                linear-gradient(to bottom, #05070c, #0d111a, #07090e);
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0a0d14;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2a3447;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #eab308;
+        }
+
+        /* 3D Card Tilt & Holographic Effect */
+        .card-perspective {
+            perspective: 1200px;
+        }
+
+        .tcg-card {
+            transform-style: preserve-3d;
+            transition: transform 0.15s ease-out, box-shadow 0.3s ease;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.8), 0 0 20px rgba(234, 179, 8, 0.2);
+        }
+
+        /* Foil Shine Layer */
+        .foil-layer {
+            background: linear-gradient(
+                125deg, 
+                transparent 0%, 
+                rgba(255, 255, 255, 0) 30%, 
+                rgba(255, 215, 0, 0.35) 45%, 
+                rgba(255, 0, 128, 0.35) 50%, 
+                rgba(0, 255, 255, 0.35) 55%, 
+                rgba(255, 255, 255, 0) 70%, 
+                transparent 100%
+            );
+            background-size: 250% 250%;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            mix-blend-mode: color-dodge;
+            pointer-events: none;
+        }
+
+        .foil-active .foil-layer {
+            opacity: 0.85;
+            animation: holoShift 4s ease infinite alternate;
+        }
+
+        @keyframes holoShift {
+            0% { background-position: 0% 0%; }
+            100% { background-position: 100% 100%; }
+        }
+
+        /* Glow Borders for Rare Cards */
+        .border-gold-glow {
+            border: 2px solid #f59e0b;
+            box-shadow: 0 0 15px rgba(245, 158, 11, 0.5), inset 0 0 10px rgba(245, 158, 11, 0.3);
+        }
+
+        .border-secret-glow {
+            border: 2px solid #ec4899;
+            box-shadow: 0 0 18px rgba(236, 72, 153, 0.6), inset 0 0 10px rgba(168, 85, 247, 0.4);
+        }
+
+        /* Floating Animation */
+        @keyframes floatCard {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-8px) rotate(0.5deg); }
+        }
+        .animate-float {
+            animation: floatCard 4s ease-in-out infinite;
+        }
+
+        /* Attack Simulation Pulse */
+        @keyframes attackPulse {
+            0% { transform: scale(1); box-shadow: 0 0 0 rgba(239, 68, 68, 0); }
+            50% { transform: scale(1.05); box-shadow: 0 0 50px rgba(239, 68, 68, 0.9); }
+            100% { transform: scale(1); box-shadow: 0 0 0 rgba(239, 68, 68, 0); }
+        }
+        .anim-attack {
+            animation: attackPulse 0.6s ease-in-out;
+        }
+
+        /* Card Yellow/Red Card Overlay */
+        .yellow-card-overlay {
+            background: linear-gradient(135deg, rgba(234, 179, 8, 0.4) 0%, transparent 100%);
+            border: 3px solid #eab308;
+        }
+        .red-card-overlay {
+            background: linear-gradient(135deg, rgba(220, 38, 38, 0.5) 0%, transparent 100%);
+            border: 3px solid #ef4444;
+        }
+    </style>
+</head>
+<body class="stadium-bg min-h-screen flex flex-col justify-between selection:bg-yellow-500 selection:text-black">
+
+    <!-- TOP HEADER / NAV BAR -->
+    <header class="border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-md sticky top-0 z-50 px-4 py-3">
+        <div class="max-w-7xl mx-auto flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-yellow-500 to-amber-300 flex items-center justify-center text-black font-black text-xl shadow-lg shadow-yellow-500/20">
+                    <i class="fa-solid fa-layer-group"></i>
+                </div>
+                <div>
+                    <h1 class="font-black text-lg md:text-xl tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 via-amber-200 to-yellow-500">
+                        TCG FÚTBOL ARGENTINO
+                    </h1>
+                    <p class="text-xs text-slate-400">Liga de Leyendas, Potrero y Picardía • Visor Oficial de Cartas</p>
+                </div>
+            </div>
+
+            <!-- Header Quick Stats -->
+            <div class="hidden md:flex items-center gap-6 text-xs bg-slate-900/90 border border-slate-800 px-4 py-1.5 rounded-full">
+                <div class="flex items-center gap-2">
+                    <span class="text-slate-500">FORMATO:</span>
+                    <span class="text-yellow-400 font-semibold">DUELO DE 90'</span>
+                </div>
+                <div class="w-px h-4 bg-slate-800"></div>
+                <div class="flex items-center gap-2">
+                    <span class="text-slate-500">MAZO:</span>
+                    <span class="text-emerald-400 font-semibold">40 CARTAS</span>
+                </div>
+                <div class="w-px h-4 bg-slate-800"></div>
+                <div class="flex items-center gap-2">
+                    <span class="text-slate-500">ESTADO VAR:</span>
+                    <span class="text-sky-400 font-semibold"><i class="fa-solid fa-tv mr-1"></i>HABILITADO</span>
+                </div>
+            </div>
+
+            <!-- Action Toggle -->
+            <button id="toggleHoloGlobal" class="text-xs px-3 py-1.5 rounded-lg border border-yellow-500/40 bg-yellow-500/10 text-yellow-300 hover:bg-yellow-500/20 transition flex items-center gap-2 font-medium">
+                <i class="fa-solid fa-wand-magic-sparkles"></i> Efeito Foil / Brillo
+            </button>
+        </div>
+    </header>
+
+    <!-- MAIN CONTAINER -->
+    <main class="max-w-7xl mx-auto w-full px-4 py-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start flex-1">
+
+        <!-- LEFT COLUMN: CARD SELECTION FILTER & LIST (4 Cols) -->
+        <section class="lg:col-span-4 bg-slate-950/70 border border-slate-800/80 rounded-2xl p-4 backdrop-blur-md flex flex-col h-[750px]">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-sm font-bold tracking-wider text-slate-300 uppercase flex items-center gap-2">
+                    <i class="fa-solid fa-book-bookmark text-yellow-500"></i> Colección del Mazo (40)
+                </h2>
+                <span id="cardCountBadge" class="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 font-mono">16 Jugadores</span>
+            </div>
+
+            <!-- Category Tabs -->
+            <div class="grid grid-cols-3 gap-1 p-1 bg-slate-900 rounded-xl mb-4 border border-slate-800 text-xs font-semibold">
+                <button onclick="filterCategory('ALL')" id="tab-ALL" class="cat-tab py-1.5 rounded-lg bg-yellow-500 text-black font-bold transition">Todos</button>
+                <button onclick="filterCategory('JUGADOR')" id="tab-JUGADOR" class="cat-tab py-1.5 rounded-lg text-slate-400 hover:text-white transition">Jugadores</button>
+                <button onclick="filterCategory('ESPECIAL')" id="tab-ESPECIAL" class="cat-tab py-1.5 rounded-lg text-slate-400 hover:text-white transition">Magia/Trampa</button>
+            </div>
+
+            <!-- Search Bar -->
+            <div class="relative mb-4">
+                <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-500 text-xs"></i>
+                <input type="text" id="searchInput" placeholder="Buscar leyenda, magia, trampas..." oninput="handleSearch()" 
+                    class="w-full bg-slate-900/90 border border-slate-800 rounded-xl pl-9 pr-3 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-yellow-500/50 transition">
+            </div>
+
+            <!-- Scrollable Cards Grid/List -->
+            <div id="cardListContainer" class="flex-1 overflow-y-auto space-y-2 pr-1">
+                <!-- Dynamically populated card items -->
+            </div>
+        </section>
+
+        <!-- CENTER COLUMN: THE interactive 3D CARD SHOWCASE (5 Cols) -->
+        <section class="lg:col-span-5 flex flex-col items-center justify-center relative min-h-[720px]">
+            
+            <!-- Contextual Status Badges -->
+            <div class="w-full flex items-center justify-between px-2 mb-3">
+                <div class="flex items-center gap-2">
+                    <span id="rarityBadge" class="text-[10px] font-black px-2.5 py-1 rounded-md bg-pink-500/20 text-pink-300 border border-pink-500/40 uppercase tracking-widest">
+                        MÍTICA HOLOGRÁFICA
+                    </span>
+                    <span id="attributeBadge" class="text-[10px] font-bold px-2.5 py-1 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/40 uppercase">
+                        LEYENDA ABSOLUTA
+                    </span>
+                </div>
+                <div id="cardLevelStars" class="flex items-center gap-1 text-yellow-400 text-xs">
+                    <!-- Stars injected dynamically -->
+                </div>
+            </div>
+
+            <!-- 3D DISPLAY CARD WRAPPER -->
+            <div class="card-perspective w-full max-w-[340px] sm:max-w-[360px] h-[520px] cursor-grab active:cursor-grabbing relative" id="cardContainer">
+                
+                <!-- THE TCG CARD -->
+                <div id="tcgCard" class="tcg-card w-full h-full rounded-2xl p-3 bg-gradient-to-b from-slate-900 via-slate-950 to-black border-2 border-yellow-500/80 relative flex flex-col justify-between overflow-hidden select-none foil-active">
+                    
+                    <!-- Holographic Foil Overlay -->
+                    <div class="foil-layer absolute inset-0 rounded-2xl z-20"></div>
+
+                    <!-- Yellow/Red Card Discipline Overlay Status -->
+                    <div id="cardDisciplineOverlay" class="absolute inset-0 z-30 rounded-2xl pointer-events-none transition-all duration-300"></div>
+
+                    <!-- CARD HEADER (Title & Type/Level) -->
+                    <div class="z-10 bg-slate-950/90 border border-yellow-500/40 rounded-xl px-3 py-1.5 flex items-center justify-between backdrop-blur-sm shadow-md">
+                        <div class="flex items-center gap-2 overflow-hidden">
+                            <i id="cardIcon" class="fa-solid fa-crown text-yellow-400 text-xs shrink-0"></i>
+                            <h3 id="cardName" class="font-card-title text-sm sm:text-base font-bold text-slate-100 truncate tracking-wide">
+                                LIONEL MESSI
+                            </h3>
+                        </div>
+                        <span id="cardGrl" class="text-xs font-black px-1.5 py-0.5 bg-yellow-500 text-black rounded font-mono shrink-0">
+                            96 GRL
+                        </span>
+                    </div>
+
+                    <!-- CARD ART CONTAINER -->
+                    <div class="relative w-full h-[220px] rounded-xl my-2 border border-slate-800 bg-slate-950 overflow-hidden flex items-center justify-center group">
+                        
+                        <!-- Card Image -->
+                        <img id="cardImage" src="https://images.unsplash.com/photo-1508098682722-e99c43a406b2?auto=format&fit=crop&w=600&q=80" 
+                            alt="Card Art" class="w-full h-full object-cover object-top transition duration-500 group-hover:scale-105">
+                        
+                        <!-- Art Inner Shadow / Gradient Frame -->
+                        <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-transparent opacity-90"></div>
+                        
+                        <!-- Position Tag -->
+                        <div class="absolute bottom-2 left-2 bg-black/80 backdrop-blur-md border border-slate-700 text-[10px] font-bold px-2 py-0.5 rounded text-amber-300 flex items-center gap-1">
+                            <i class="fa-solid fa-location-dot text-[8px]"></i>
+                            <span id="cardPosition">ED / MCO / DC</span>
+                        </div>
+
+                        <!-- Card Rare Watermark Badge -->
+                        <div id="watermarkBadge" class="absolute top-2 right-2 text-2xl text-yellow-500/20 font-black font-mono pointer-events-none">
+                            10
+                        </div>
+                    </div>
+
+                    <!-- CARD EFFECT / LORE BOX -->
+                    <div class="z-10 bg-slate-950/90 border border-slate-800 rounded-xl p-2.5 flex-1 flex flex-col justify-between backdrop-blur-sm overflow-hidden">
+                        <div>
+                            <div class="flex items-center justify-between text-[10px] font-bold text-yellow-500/90 uppercase tracking-wider mb-1">
+                                <span id="effectTypeTitle">[ EFECTO DE LEYENDA ]</span>
+                                <span id="cardRarityText" class="text-slate-400 text-[9px]">SECRETA HOLOGRÁFICA</span>
+                            </div>
+                            <p id="cardEffectDesc" class="text-[11px] text-slate-300 leading-snug line-clamp-4">
+                                "La Jugada Definitiva: Puede atacar dos veces por turno e ignora trampas o defensas automáticas; si anota, duplica los puntos de Mística."
+                            </p>
+                        </div>
+                        <p id="cardLore" class="text-[9px] text-slate-500 italic mt-1 border-t border-slate-900 pt-1 truncate">
+                            "El capitán definitivo. El 10 que cambió la historia del fútbol mundial."
+                        </p>
+                    </div>
+
+                    <!-- CARD FOOTER (Stats: ATK / DEF) -->
+                    <div id="cardStatsContainer" class="z-10 mt-2 grid grid-cols-2 gap-2">
+                        <div class="bg-gradient-to-r from-red-950/90 to-slate-900 border border-red-500/40 rounded-xl px-3 py-1 flex items-center justify-between">
+                            <span class="text-[10px] font-bold text-red-400 tracking-wider">GARRA / ATK</span>
+                            <span id="cardAtk" class="font-card-stats text-2xl font-black text-red-300">4000</span>
+                        </div>
+                        <div class="bg-gradient-to-r from-blue-950/90 to-slate-900 border border-blue-500/40 rounded-xl px-3 py-1 flex items-center justify-between">
+                            <span class="text-[10px] font-bold text-sky-400 tracking-wider">PIERNA / DEF</span>
+                            <span id="cardDef" class="font-card-stats text-2xl font-black text-sky-300">1500</span>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- CARD ROTATION / HINT CONTROLS -->
+            <p class="text-[11px] text-slate-500 mt-4 flex items-center gap-2">
+                <i class="fa-solid fa-hand-pointer text-yellow-500/70"></i> Arrastrá o pasa el mouse por la carta para probar el efecto 3D y brillo holográfico
+            </p>
+        </section>
+
+        <!-- RIGHT COLUMN: INTERACTIVE BATTLE TESTER & DETAILED STATS (3 Cols) -->
+        <section class="lg:col-span-3 space-y-4">
+            
+            <!-- SIMULATOR CONTROL PANEL -->
+            <div class="bg-slate-950/70 border border-slate-800/80 rounded-2xl p-4 backdrop-blur-md">
+                <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider mb-3 flex items-center gap-2">
+                    <i class="fa-solid fa-gamepad text-yellow-500"></i> Probador de Duelo
+                </h3>
+
+                <div class="space-y-2">
+                    <!-- Attack Test Button -->
+                    <button onclick="triggerAttackAnimation()" class="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-red-600 to-amber-600 hover:from-red-500 hover:to-amber-500 text-white font-bold text-xs flex items-center justify-between shadow-lg shadow-red-900/30 transition">
+                        <span><i class="fa-solid fa-bolt mr-1.5"></i> Simular Ataque</span>
+                        <span class="text-[10px] bg-black/30 px-2 py-0.5 rounded font-mono">VS ARCO</span>
+                    </button>
+
+                    <!-- Effect Trigger Button -->
+                    <button onclick="triggerEffectFlash()" class="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-yellow-600 to-amber-500 hover:from-yellow-500 hover:to-amber-400 text-black font-extrabold text-xs flex items-center justify-between shadow-lg shadow-yellow-500/20 transition">
+                        <span><i class="fa-solid fa-wand-magic-sparkles mr-1.5"></i> Activar Efecto</span>
+                        <span class="text-[10px] bg-black/20 px-2 py-0.5 rounded font-mono">TRIGGER</span>
+                    </button>
+
+                    <!-- Discipline Card Toggles -->
+                    <div class="grid grid-cols-2 gap-2 pt-1">
+                        <button onclick="toggleDiscipline('YELLOW')" class="py-2 px-2 rounded-xl bg-yellow-500/10 border border-yellow-500/40 text-yellow-300 hover:bg-yellow-500/20 font-bold text-[11px] flex items-center justify-center gap-1 transition">
+                            <i class="fa-solid fa-square text-yellow-400"></i> Amarilla
+                        </button>
+                        <button onclick="toggleDiscipline('RED')" class="py-2 px-2 rounded-xl bg-red-500/10 border border-red-500/40 text-red-300 hover:bg-red-500/20 font-bold text-[11px] flex items-center justify-center gap-1 transition">
+                            <i class="fa-solid fa-square text-red-500"></i> Roja (Expulsión)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Live Battle Log Box -->
+                <div class="mt-4 pt-3 border-t border-slate-800">
+                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Log de Acciones:</span>
+                    <div id="battleLog" class="h-24 bg-slate-900/90 rounded-xl p-2 border border-slate-800/80 font-mono text-[10px] text-slate-300 overflow-y-auto space-y-1">
+                        <p class="text-slate-500">> Sistema iniciado. Carta lista para el duelo.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TACTICAL BREAKDOWN PANEL -->
+            <div class="bg-slate-950/70 border border-slate-800/80 rounded-2xl p-4 backdrop-blur-md">
+                <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider mb-3 flex items-center gap-2">
+                    <i class="fa-solid fa-chart-pie text-sky-400"></i> Sinergia de Mazo
+                </h3>
+
+                <div class="space-y-3 text-xs">
+                    <div>
+                        <div class="flex justify-between text-[11px] mb-1">
+                            <span class="text-slate-400">Atributo de Barrio:</span>
+                            <span id="detailAttrText" class="text-amber-400 font-bold">Potrero / Leyenda</span>
+                        </div>
+                        <div class="w-full bg-slate-900 h-1.5 rounded-full overflow-hidden">
+                            <div id="attrBar" class="bg-amber-400 h-full w-[95%] transition-all duration-500"></div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-[11px] mb-1">
+                            <span class="text-slate-400">Impacto en Turno:</span>
+                            <span id="detailImpactText" class="text-red-400 font-bold">Ofensivo Clave</span>
+                        </div>
+                        <div class="w-full bg-slate-900 h-1.5 rounded-full overflow-hidden">
+                            <div id="impactBar" class="bg-red-500 h-full w-[90%] transition-all duration-500"></div>
+                        </div>
+                    </div>
+
+                    <div class="pt-2 border-t border-slate-800/80">
+                        <span class="text-slate-400 text-[10px]">Recomendación táctica:</span>
+                        <p id="tacticalAdvice" class="text-[11px] text-slate-300 mt-0.5 leading-snug">
+                            Combina a Messi con un armador tipo Martino (+400 ATK) para desatar una goleada instantánea en la fase ofensiva.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- FOOTER STATUS BAR -->
+    <footer class="border-t border-slate-900 bg-slate-950/90 py-3 px-4 text-center text-xs text-slate-500">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+            <span>TCG Fútbol Argentino © Prototipo de Juego de PC • Mazo de 40 Cartas</span>
+            <div class="flex items-center gap-4 text-slate-400 text-[11px]">
+                <span><i class="fa-solid fa-shield-halved text-yellow-500 mr-1"></i>Reglamento Oficial v1.0</span>
+                <span><i class="fa-solid fa-microchip text-sky-400 mr-1"></i>Motor de Duelo Activo</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        // DATABASE OF CARDS (Featured selection from our 40-card deck)
+        const DECK_DATABASE = [
+            {
+                id: "JUG-014",
+                name: "Lionel Messi",
+                grl: "96 GRL",
+                category: "JUGADOR",
+                type: "MONSTRUO / LEYENDA ABSOLUTA",
+                attribute: "LEYENDA SUPREMA",
+                level: 12,
+                atk: 4000,
+                def: 1500,
+                position: "ED / MCO / DC",
+                rarity: "MÍTICA HOLOGRÁFICA",
+                effectTitle: "[ LA JUGADA DEFINITIVA ]",
+                effectDesc: "Puede atacar dos veces por turno e ignora trampas o defensas automáticas; si anota, duplica los puntos de Mística.",
+                lore: "El capitán definitivo. El 10 que cambió la historia del fútbol mundial.",
+                image: "https://images.unsplash.com/photo-1508098682722-e99c43a406b2?auto=format&fit=crop&w=600&q=80",
+                icon: "fa-crown",
+                attrValue: 100,
+                impactValue: 95,
+                advice: "Combiná a Messi con un armador tipo Martino (+400 ATK) para desatar una goleada instantánea en la fase ofensiva."
+            },
+            {
+                id: "JUG-011",
+                name: "Diego Maradona",
+                grl: "95 GRL",
+                category: "JUGADOR",
+                type: "MONSTRUO / POTRERO CÓSMICO",
+                attribute: "POTRERO CÓSMICO",
+                level: 12,
+                atk: 3800,
+                def: 1800,
+                position: "MCO / DC",
+                rarity: "MÍTICA HOLOGRÁFICA",
+                effectTitle: "[ LA MANO Y LA MAGIA ]",
+                effectDesc: "Permite ignorar cualquier carta de trampa o VAR del rival y anotar un gol automático directo una vez por partido.",
+                lore: "Barrilete Cósmico. ¿De qué planeta viniste para dejar en el camino a tanto inglés?",
+                image: "https://images.unsplash.com/photo-1574629810360-7efbbe195018?auto=format&fit=crop&w=600&q=80",
+                icon: "fa-star",
+                attrValue: 98,
+                impactValue: 98,
+                advice: "Guardalo para romper partidos cerrados en los que el rival llenó la defensa de trampas."
+            },
+            {
+                id: "JUG-002",
+                name: "Walter Samuel",
+                grl: "89 GRL",
+                category: "JUGADOR",
+                type: "MONSTRUO / DEFENSOR CENTRAL",
+                attribute: "CEMENTO / MURALLA",
+                level: 8,
+                atk: 1100,
+                def: 2600,
+                position: "DFC",
+                rarity: "ULTRA RARA",
+                effectTitle: "[ EL MURO INFRANQUEABLE ]",
+                effectDesc: "Destruye de forma inmediata cualquier carta de gambeta o regate del delantero rival al intentar cruzar el mediocampo.",
+                lore: "Rústico, impasable y con la firmeza del verdadero defensor de torneo chivo.",
+                image: "https://images.unsplash.com/photo-1518091043644-c1d4457512c6?auto=format&fit=crop&w=600&q=80",
+                icon: "fa-shield-halved",
+                attrValue: 85,
+                impactValue: 88,
+                advice: "Colocalo en el centro de tu zaga defensiva para anular los extremos rápidos del rival."
+            },
+            {
+                id: "JUG-006",
+                name: "Gerardo Martino",
+                grl: "86 GRL",
+                category: "JUGADOR",
+                type: "MONSTRUO / ENGANCHE",
+                attribute: "MÍSTICA / CEREBRO",
+                level: 7,
+                atk: 2600,
+                def: 1900,
+                position: "MC / MCO",
+                rarity: "SUPER RARA",
+                effectTitle: "[ EL CEREBRO DEL PARQUE ]",
+                effectDesc: "Otorga un plus masivo de +400 ATK a todos los compañeros ubicados en la línea de mediocampo.",
+                lore: "La manija y el tiempo del equipo. Si la pelota pasa por él, el ataque fluye.",
+                image: "https://images.unsplash.com/photo-1522778119026-d647f0596c20?auto=format&fit=crop&w=600&q=80",
+                icon: "fa-brain",
+                attrValue: 88,
+                impactValue: 82,
+                advice: "Usa a Martino como motor de distribución antes de lanzar tus delanteros al ataque."
+            },
+            {
+                id: "JUG-001",
+                name: "Norberto Scoponi",
+                grl: "85 GRL",
+                category: "JUGADOR",
+                type: "MONSTRUO / ARQUERO",
+                attribute: "LEYENDA ROJINEGRA",
+                level: 6,
+                atk: 400,
+                def: 2350,
+                position: "POR",
+                rarity: "SUPER RARA",
+                effectTitle: "[ GARRA DEL PARQUE ]",
+                effectDesc: "Otorga un plus de +200 DEF cuando el equipo defiende el resultado en los últimos 15 minutos de partido.",
+                lore: "Seguridad bajo los tres palos en las definiciones por penales más calientes.",
+                image: "https://images.unsplash.com/photo-1577223625816-7546f13df25d?auto=format&fit=crop&w=600&q=80",
+                icon: "fa-hand-paper",
+                attrValue: 82,
+                impactValue: 78,
+                advice: "Tu seguro de vida para mantener la valla en cero frente a remates lejanos."
+            },
+            {
+                id: "JUG-015",
+                name: "Gabriel Batistuta",
+                grl: "91 GRL",
+                category: "JUGADOR",
+                type: "MONSTRUO / 9 DE ÁREA",
+                attribute: "POTENCIA LETAL",
+                level: 9,
+                atk: 3500,
+                def: 1300,
+                position: "DC",
+                rarity: "ULTRA RARA",
+                effectTitle: "[ DISPARO INATAJABLE ]",
+                effectDesc: "Su remate rompe cualquier bono defensivo del arquero rival si recibe un centro al área desde las bandas.",
+                lore: "Batigol. Rompió redes en todo el mundo a puras fustas inmisericordes.",
+                image: "https://images.unsplash.com/photo-1560272564-c83b66b1ad12?auto=format&fit=crop&w=600&q=80",
+                icon: "fa-fire",
+                attrValue: 90,
+                impactValue: 94,
+                advice: "Equipalo con la carta mágica 'Centro Pasado' para asegurar el gol de cabeza."
+            },
+            {
+                id: "MAG-017",
+                name: "Cancha Pesada con Barro",
+                grl: "ESTADIO",
+                category: "ESPECIAL",
+                type: "MÁGICA DE CAMPO",
+                attribute: "BARRO / CLIMA",
+                level: 0,
+                atk: 0,
+                def: 0,
+                position: "CAMPO NEUTRAL",
+                rarity: "COMÚN",
+                effectTitle: "[ ESTADO DEL TERRENO ]",
+                effectDesc: "Aumenta la DEF de los defensores tipo Cemento en +400, pero reduce el ATK de los delanteros picantes de Potrero.",
+                lore: "Cancha de tierra pesada tras tres días de lluvia. La pelota no pica, se frena.",
+                image: "https://images.unsplash.com/photo-1529900748604-07564a03e7a6?auto=format&fit=crop&w=600&q=80",
+                icon: "fa-cloud-showers-heavy",
+                attrValue: 70,
+                impactValue: 75,
+                advice: "Jugala cuando el rival tenga un equipo muy veloz para emparejar el ritmo del duelo."
+            },
+            {
+                id: "TRP-034",
+                name: "El VAR en Ezeiza",
+                grl: "REVISIÓN",
+                category: "ESPECIAL",
+                type: "CARTA TRAMPA",
+                attribute: "REVISIÓN TECNOLÓGICA",
+                level: 0,
+                atk: 0,
+                def: 0,
+                position: "BANCO / RESERVA",
+                rarity: "SECRETA HOLOGRÁFICA",
+                effectTitle: "[ TRAZADO DE LÍNEAS ]",
+                effectDesc: "Se activa tras un gol o roja rival. Tiran dados; si ganás, el fallo se anula por offside milimétrico de hombro.",
+                lore: "Líneas rojas y azules trazadas con escuadra en las pantallas de la AFA.",
+                image: "https://images.unsplash.com/photo-1516116211223-48a121b18a36?auto=format&fit=crop&w=600&q=80",
+                icon: "fa-tv",
+                attrValue: 85,
+                impactValue: 90,
+                advice: "Mantenela boca abajo hasta el minuto 90 para anular un gol agónico del rival."
+            },
+            {
+                id: "TRP-032",
+                name: "El Bidón de Branco",
+                grl: "SABOTAJE",
+                category: "ESPECIAL",
+                type: "CARTA TRAMPA",
+                attribute: "PICARESCA CRIOLLA",
+                level: 0,
+                atk: 0,
+                def: 0,
+                position: "BANCO / RESERVA",
+                rarity: "SUPER RARA",
+                effectTitle: "[ AGUA CON SUEÑO ]",
+                effectDesc: "Reduce en 1000 el ATK del delantero estrella rival por deshidratación y mareo durante los próximos 2 turnos.",
+                lore: "'¿De ahí no tomaste, no?'. Mito y mística del fútbol sudamericano.",
+                image: "https://images.unsplash.com/photo-1527661591475-527312dd65f5?auto=format&fit=crop&w=600&q=80",
+                icon: "fa-bottle-water",
+                attrValue: 88,
+                impactValue: 85,
+                advice: "Ideal para contrarrestar el primer avance temible de la delantera contraria."
+            }
+        ];
+
+        // CURRENT STATE
+        let activeCardIndex = 0;
+        let currentFilter = 'ALL';
+        let disciplineState = 'NONE'; // 'NONE', 'YELLOW', 'RED'
+        let holoGlobal = true;
+
+        // DOM ELEMENTS
+        const cardListContainer = document.getElementById('cardListContainer');
+        const cardCountBadge = document.getElementById('cardCountBadge');
+        const searchInput = document.getElementById('searchInput');
+
+        // Card Display Elements
+        const tcgCard = document.getElementById('tcgCard');
+        const cardContainer = document.getElementById('cardContainer');
+        const cardName = document.getElementById('cardName');
+        const cardGrl = document.getElementById('cardGrl');
+        const cardIcon = document.getElementById('cardIcon');
+        const cardPosition = document.getElementById('cardPosition');
+        const cardImage = document.getElementById('cardImage');
+        const effectTypeTitle = document.getElementById('effectTypeTitle');
+        const cardRarityText = document.getElementById('cardRarityText');
+        const cardEffectDesc = document.getElementById('cardEffectDesc');
+        const cardLore = document.getElementById('cardLore');
+        const cardAtk = document.getElementById('cardAtk');
+        const cardDef = document.getElementById('cardDef');
+        const rarityBadge = document.getElementById('rarityBadge');
+        const attributeBadge = document.getElementById('attributeBadge');
+        const cardLevelStars = document.getElementById('cardLevelStars');
+        const cardStatsContainer = document.getElementById('cardStatsContainer');
+        const watermarkBadge = document.getElementById('watermarkBadge');
+        const cardDisciplineOverlay = document.getElementById('cardDisciplineOverlay');
+
+        // Detailed Panel Elements
+        const battleLog = document.getElementById('battleLog');
+        const detailAttrText = document.getElementById('detailAttrText');
+        const attrBar = document.getElementById('attrBar');
+        const detailImpactText = document.getElementById('detailImpactText');
+        const impactBar = document.getElementById('impactBar');
+        const tacticalAdvice = document.getElementById('tacticalAdvice');
+
+        // INITIALIZATION
+        window.onload = function() {
+            renderCardList();
+            loadCard(0);
+            init3DTilt();
+
+            document.getElementById('toggleHoloGlobal').addEventListener('click', function() {
+                holoGlobal = !holoGlobal;
+                if(holoGlobal) {
+                    tcgCard.classList.add('foil-active');
+                    this.classList.add('bg-yellow-500/10', 'border-yellow-500/40', 'text-yellow-300');
+                    this.classList.remove('bg-slate-800', 'text-slate-400', 'border-slate-700');
+                    logAction("Brillo Holográfico Foil activado.");
+                } else {
+                    tcgCard.classList.remove('foil-active');
+                    this.classList.remove('bg-yellow-500/10', 'border-yellow-500/40', 'text-yellow-300');
+                    this.classList.add('bg-slate-800', 'text-slate-400', 'border-slate-700');
+                    logAction("Brillo Holográfico desactivado.");
+                }
+            });
+        };
+
+        // RENDER SIDEBAR LIST
+        function renderCardList() {
+            cardListContainer.innerHTML = '';
+
+            const searchTerm = searchInput.value.toLowerCase();
+            const filtered = DECK_DATABASE.filter(card => {
+                const matchesCategory = (currentFilter === 'ALL') || (card.category === currentFilter);
+                const matchesSearch = card.name.toLowerCase().includes(searchTerm) || 
+                                      card.attribute.toLowerCase().includes(searchTerm) ||
+                                      card.type.toLowerCase().includes(searchTerm);
+                return matchesCategory && matchesSearch;
+            });
+
+            cardCountBadge.textContent = `${filtered.length} Cartas`;
+
+            filtered.forEach((card, index) => {
+                const globalIndex = DECK_DATABASE.findIndex(c => c.id === card.id);
+                const isActive = globalIndex === activeCardIndex;
+
+                const item = document.createElement('div');
+                item.className = `p-2.5 rounded-xl border transition cursor-pointer flex items-center justify-between ${
+                    isActive 
+                        ? 'bg-gradient-to-r from-yellow-500/20 to-slate-900 border-yellow-500/80 shadow-md' 
+                        : 'bg-slate-900/60 border-slate-800/80 hover:border-slate-700 hover:bg-slate-900'
+                }`;
+
+                item.onclick = () => loadCard(globalIndex);
+
+                item.innerHTML = `
+                    <div class="flex items-center gap-3 overflow-hidden">
+                        <div class="w-8 h-8 rounded-lg bg-slate-950 border border-slate-800 flex items-center justify-center shrink-0">
+                            <i class="fa-solid ${card.icon} ${isActive ? 'text-yellow-400' : 'text-slate-400'} text-xs"></i>
+                        </div>
+                        <div class="truncate">
+                            <h4 class="text-xs font-bold ${isActive ? 'text-yellow-300' : 'text-slate-200'} truncate">${card.name}</h4>
+                            <span class="text-[10px] text-slate-500 block truncate">${card.type}</span>
+                        </div>
+                    </div>
+                    <div class="text-right shrink-0">
+                        <span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded ${card.category === 'JUGADOR' ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20' : 'bg-purple-500/10 text-purple-400 border border-purple-500/20'}">
+                            ${card.grl}
+                        </span>
+                    </div>
+                `;
+                cardListContainer.appendChild(item);
+            });
+        }
+
+        // LOAD SELECTED CARD INTO VIEWPORT
+        function loadCard(index) {
+            activeCardIndex = index;
+            const card = DECK_DATABASE[index];
+
+            // Reset discipline
+            disciplineState = 'NONE';
+            cardDisciplineOverlay.className = "absolute inset-0 z-30 rounded-2xl pointer-events-none transition-all duration-300";
+
+            // Header stats & text
+            cardName.textContent = card.name;
+            cardGrl.textContent = card.grl;
+            cardIcon.className = `fa-solid ${card.icon} text-yellow-400 text-xs shrink-0`;
+            cardPosition.textContent = card.position;
+            cardImage.src = card.image;
+            watermarkBadge.textContent = card.level > 0 ? card.level : "★";
+
+            // Text info
+            effectTypeTitle.textContent = `[ ${card.type} ]`;
+            cardRarityText.textContent = card.rarity;
+            cardEffectDesc.textContent = `"${card.effectDesc}"`;
+            cardLore.textContent = `"${card.lore}"`;
+
+            // Stats or Special layout
+            if (card.category === 'ESPECIAL') {
+                cardStatsContainer.classList.add('hidden');
+            } else {
+                cardStatsContainer.classList.remove('hidden');
+                cardAtk.textContent = card.atk;
+                cardDef.textContent = card.def;
+            }
+
+            // Badges
+            rarityBadge.textContent = card.rarity;
+            attributeBadge.textContent = card.attribute;
+
+            // Level Stars
+            cardLevelStars.innerHTML = '';
+            if (card.level > 0) {
+                for (let i = 0; i < Math.min(card.level, 12); i++) {
+                    const star = document.createElement('i');
+                    star.className = "fa-solid fa-star text-[10px] text-yellow-400";
+                    cardLevelStars.appendChild(star);
+                }
+            } else {
+                cardLevelStars.innerHTML = `<span class="text-[10px] text-slate-500 font-mono">CARTA MÁGICA/TRAMPA</span>`;
+            }
+
+            // Details panel updates
+            detailAttrText.textContent = card.attribute;
+            attrBar.style.width = `${card.attrValue}%`;
+            detailImpactText.textContent = card.category === 'JUGADOR' ? 'Ofensiva / Presión' : 'Efecto Táctico';
+            impactBar.style.width = `${card.impactValue}%`;
+            tacticalAdvice.textContent = card.advice;
+
+            // Re-render selection highlight in list
+            renderCardList();
+
+            logAction(`Carta seleccionada: ${card.name} (${card.grl})`);
+        }
+
+        // FILTER CATEGORIES
+        function filterCategory(cat) {
+            currentFilter = cat;
+            document.querySelectorAll('.cat-tab').forEach(btn => {
+                btn.className = 'cat-tab py-1.5 rounded-lg text-slate-400 hover:text-white transition';
+            });
+            const activeBtn = document.getElementById(`tab-${cat}`);
+            if (activeBtn) {
+                activeBtn.className = 'cat-tab py-1.5 rounded-lg bg-yellow-500 text-black font-bold transition';
+            }
+            renderCardList();
+        }
+
+        function handleSearch() {
+            renderCardList();
+        }
+
+        // INTERACTIVE BATTLE TESTER ACTIONS
+        function triggerAttackAnimation() {
+            const card = DECK_DATABASE[activeCardIndex];
+            tcgCard.classList.remove('anim-attack');
+            void tcgCard.offsetWidth; // trigger reflow
+            tcgCard.classList.add('anim-attack');
+
+            if (card.category === 'JUGADOR') {
+                logAction(`⚔️ ¡${card.name} inicia ofensiva con ${card.atk} ATK!`);
+            } else {
+                logAction(`⚡ ¡Se activa la jugada táctica ${card.name}!`);
+            }
+        }
+
+        function triggerEffectFlash() {
+            const card = DECK_DATABASE[activeCardIndex];
+            logAction(`✨ EFECTO ACTIVADO: ${card.effectTitle}`);
+            
+            // Visual pulse
+            tcgCard.style.boxShadow = "0 0 40px rgba(234, 179, 8, 0.9)";
+            setTimeout(() => {
+                tcgCard.style.boxShadow = "";
+            }, 600);
+        }
+
+        function toggleDiscipline(type) {
+            const card = DECK_DATABASE[activeCardIndex];
+            if (card.category !== 'JUGADOR') {
+                logAction(`⚠️ Las cartas especiales no reciben tarjetas.`);
+                return;
+            }
+
+            if (type === 'YELLOW') {
+                if (disciplineState === 'YELLOW') {
+                    disciplineState = 'NONE';
+                    cardDisciplineOverlay.className = "absolute inset-0 z-30 rounded-2xl pointer-events-none transition-all duration-300";
+                    logAction(`🟨 Tarjeta amarilla retirada a ${card.name}.`);
+                } else {
+                    disciplineState = 'YELLOW';
+                    cardDisciplineOverlay.className = "absolute inset-0 z-30 rounded-2xl pointer-events-none transition-all duration-300 yellow-card-overlay";
+                    logAction(`🟨 ${card.name} recibe Tarjeta Amarilla (-300 DEF).`);
+                }
+            } else if (type === 'RED') {
+                if (disciplineState === 'RED') {
+                    disciplineState = 'NONE';
+                    cardDisciplineOverlay.className = "absolute inset-0 z-30 rounded-2xl pointer-events-none transition-all duration-300";
+                    logAction(`🟥 Expulsión anulada para ${card.name}.`);
+                } else {
+                    disciplineState = 'RED';
+                    cardDisciplineOverlay.className = "absolute inset-0 z-30 rounded-2xl pointer-events-none transition-all duration-300 red-card-overlay";
+                    logAction(`🟥 ¡TARJETA ROJA! ${card.name} expulsado al vestuario.`);
+                }
+            }
+        }
+
+        function logAction(msg) {
+            const p = document.createElement('p');
+            const time = new Date().toLocaleTimeString().split(' ')[0];
+            p.innerHTML = `<span class="text-slate-500">[${time}]</span> ${msg}`;
+            battleLog.prepend(p);
+        }
+
+        // 3D TILT EFFECT ON MOUSE MOVE
+        function init3DTilt() {
+            cardContainer.addEventListener('mousemove', (e) => {
+                const rect = cardContainer.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                
+                const centerX = rect.width / 2;
+                const centerY = rect.height / 2;
+                
+                const rotateX = ((y - centerY) / centerY) * -14;
+                const rotateY = ((x - centerX) / centerX) * 14;
+
+                tcgCard.style.transform = `rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.02, 1.02, 1.02)`;
+            });
+
+            cardContainer.addEventListener('mouseleave', () => {
+                tcgCard.style.transform = `rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)`;
+            });
+        }
+    </script>
+</body>
+</html>

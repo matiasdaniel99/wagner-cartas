@@ -1,0 +1,6 @@
+{
+  "name": "El Coloso — Cartas de Newell's Old Boys",
+  "description": "Videojuego de cartas coleccionables de fútbol inspirado en Hearthstone, basado en las cinco décadas históricas de Newell's Old Boys.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
