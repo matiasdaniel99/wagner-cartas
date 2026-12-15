@@ -7,13 +7,27 @@ import {
   Profile,
   Season,
 } from '../types/game';
+import { findAnyCoach, getAllPlayableCards } from '../data/kioscoCatalog';
 import { RngFn, shuffleArray } from './matchEngine';
 
 export const DECK_SIZE = 30;
 export const MAX_COPIES_PER_CARD = 2;
+export const MAX_COPIES_PER_KIOSCO_CARD = 1;
 export const STARTER_DRAFT_ROUNDS = 30;
 export const STARTER_DRAFT_CHOICES = 4;
 export const STARTER_COACH_CHOICES = 4;
+
+export function getMaxCopiesForCard(template?: PlayerCardTemplate): number {
+  if (!template) return MAX_COPIES_PER_CARD;
+  if (
+    template.maxCopiesInDeck === 1 ||
+    template.isKioscoCard ||
+    template.cardKind === 'hechizo'
+  ) {
+    return MAX_COPIES_PER_KIOSCO_CARD;
+  }
+  return MAX_COPIES_PER_CARD;
+}
 
 export interface UniqueDeckEntry {
   template: PlayerCardTemplate;
@@ -316,7 +330,8 @@ export function validateCustomDeck(params: {
     params;
   const errors: string[] = [];
   const counts: Record<string, number> = {};
-  const playerMap = new Map(catalog.players.map((p) => [p.id, p]));
+  const allCards = getAllPlayableCards(catalog);
+  const playerMap = new Map(allCards.map((p) => [p.id, p]));
   const unlockedCardSet = unlockedCardIds ? new Set(unlockedCardIds) : null;
 
   for (const id of cardTemplateIds) {
@@ -330,10 +345,13 @@ export function validateCustomDeck(params: {
   }
 
   for (const [id, qty] of Object.entries(counts)) {
-    if (qty > MAX_COPIES_PER_CARD) {
-      const tpl = playerMap.get(id);
+    const tpl = playerMap.get(id);
+    const maxCopies = getMaxCopiesForCard(tpl);
+    if (qty > maxCopies) {
       errors.push(
-        `"${tpl?.name ?? id}" supera el máximo de ${MAX_COPIES_PER_CARD} copias (${qty}).`,
+        maxCopies === 1
+          ? `"${tpl?.name ?? id}" es carta única de Kiosco (máximo 1 copia por mazo).`
+          : `"${tpl?.name ?? id}" supera el máximo de ${maxCopies} copias (${qty}).`,
       );
     }
   }
@@ -344,7 +362,7 @@ export function validateCustomDeck(params: {
     );
   }
 
-  const coachExists = catalog.coaches.some((c) => c.id === coachId);
+  const coachExists = Boolean(findAnyCoach(catalog, coachId));
   if (!coachExists) {
     errors.push('Debés seleccionar un Director Técnico válido.');
   } else if (
@@ -367,7 +385,7 @@ export function getUniqueDeckEntries(
   cardTemplateIds: string[],
   catalog: CatalogData,
 ): UniqueDeckEntry[] {
-  const playerMap = new Map(catalog.players.map((p) => [p.id, p]));
+  const playerMap = new Map(getAllPlayableCards(catalog).map((p) => [p.id, p]));
   const counts = new Map<string, number>();
   for (const id of cardTemplateIds) {
     if (!playerMap.has(id)) continue;
@@ -402,7 +420,9 @@ export function autoCompleteDeck30(params: {
   }
 
   const unlockedSet = new Set(unlockedCardIds);
-  const availablePlayers = catalog.players.filter((p) => unlockedSet.has(p.id));
+  const availablePlayers = getAllPlayableCards(catalog).filter((p) =>
+    unlockedSet.has(p.id),
+  );
   const candidates = shuffleArray(availablePlayers, rng).sort(
     (a, b) => a.aura - b.aura,
   );
@@ -416,10 +436,11 @@ export function autoCompleteDeck30(params: {
     }
   }
 
-  // Pass 2: allow 2nd copy up to MAX_COPIES_PER_CARD
+  // Pass 2: allow additional copy up to getMaxCopiesForCard(card)
   for (const card of candidates) {
     if (result.length >= DECK_SIZE) break;
-    while ((counts[card.id] ?? 0) < MAX_COPIES_PER_CARD && result.length < DECK_SIZE) {
+    const maxCopies = getMaxCopiesForCard(card);
+    while ((counts[card.id] ?? 0) < maxCopies && result.length < DECK_SIZE) {
       result.push(card.id);
       counts[card.id] = (counts[card.id] ?? 0) + 1;
     }
@@ -464,7 +485,7 @@ export function resolveActiveDeck(
 
   if (activeDeck && activeDeck.cardTemplateIds.length === DECK_SIZE) {
     const coach =
-      catalog.coaches.find((c) => c.id === activeDeck.coachId) ??
+      findAnyCoach(catalog, activeDeck.coachId) ??
       catalog.coaches[0];
     return {
       deck: activeDeck,

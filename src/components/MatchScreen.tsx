@@ -1,19 +1,41 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Clock,
   Flag,
   HelpCircle,
+  History,
   Pause,
   Play,
   RotateCcw,
   Shield,
   Sparkles,
   Swords,
+  Volume2,
   X,
 } from 'lucide-react';
 import { GAME_ASSETS, getClubAssets } from '../data/assets';
+import {
+  findAnyCoach,
+  findAnyPlayableCard,
+  isSummoningSpell,
+  resolveCardClub,
+  resolveClubWithSpecial,
+} from '../data/kioscoCatalog';
 import { EFFECT_CATALOG } from '../data/newellsCatalog';
 import { pickLiveAbueloComment } from '../data/storyLiveComments';
 import { buildMatchChronicle } from '../engine/chronicleGenerator';
+import { TrackedCardProgress } from '../engine/kioscoEngine';
+import {
+  buildBigGoalBanner,
+  buildLegendariaBanner,
+  evaluateHandDragIntent,
+  isAttackDragGesture,
+  isPointInsideRect,
+  LONG_PRESS_HOLD_MS,
+  MatchCinematicBanner,
+  shouldCancelLongPress,
+} from '../engine/matchInteractions';
+import { computeMatchTensionLevel } from '../engine/matchTension';
 import {
   GuidedTutorialStep,
   resolveNextTutorialStep,
@@ -43,7 +65,9 @@ import {
 import {
   CatalogData,
   Coach,
+  EffectCode,
   MatchChronicle,
+  MatchCoinBreakdown,
   MatchState,
   PlayerCardTemplate,
 } from '../types/game';
@@ -60,10 +84,54 @@ import { ClubCrest } from './ClubCrest';
 import { ColosoStadiumBoard } from './ColosoStadiumBoard';
 import { ElGraficoModal } from './ElGraficoModal';
 import { FootballCard } from './FootballCard';
+import {
+  MatchCardRevealOverlay,
+  MatchCinematicBannerOverlay,
+  MatchHistoryRail,
+  MatchRevealPayload,
+  MatchVersusOverlay,
+  MobileHistoryDrawer,
+} from './MatchBroadcastOverlays';
+import {
+  PitchEffectKind,
+  PitchEffectsLayer,
+  PitchParticleBurst,
+} from './PitchEffectsLayer';
 import { PitchToken } from './PitchToken';
 import { ClaimedRewardSelection, RewardPickerModal } from './RewardPickerModal';
 import { RulesGuideModal, TutorialAnatomyModal } from './RulesGuideModal';
 import { StoryTrophySvg } from './StoryTrophySvg';
+import {
+  buildLocalMatchStateFromOnlineRoom,
+  canClaimOpponentAbandonment,
+  getTurnSecondsRemaining,
+  isEligibleOnlineTurnTimeout,
+  ONLINE_TURN_SECONDS,
+  OnlineRoomEvent,
+  OnlineRoomPrivateState,
+  OnlineRoomPublicDoc,
+} from '../engine/onlineRoomEngine';
+import {
+  claimOnlineAbandonmentVictory,
+  claimOnlineTurnStartDraw,
+  claimOnlineTurnTimeout,
+  commitOnlineMatchAction,
+  dealOnlineRematchPrivateCards,
+  forfeitOnlineRoom,
+  sendOnlineHeartbeat,
+  submitOnlineEndTurn,
+  submitOnlineMulligan,
+  subscribeToOnlinePrivateState,
+  subscribeToOnlineRoom,
+  voteOnlineRematch,
+} from '../services/onlineRoomService';
+
+export interface OnlineMatchSessionConfig {
+  roomCode: string;
+  uid: string;
+  initialRoom: OnlineRoomPublicDoc;
+  initialPrivateState: OnlineRoomPrivateState;
+}
 
 interface MatchScreenProps {
   catalog: CatalogData;
@@ -73,6 +141,12 @@ interface MatchScreenProps {
   nextEditionNumber?: number;
   unlockedCardIds?: string[];
   unlockedCoachIds?: string[];
+  needsStarterDraftAfterTutorial?: boolean;
+  coinBreakdown?: MatchCoinBreakdown | null;
+  trackedKioscoProgress?: TrackedCardProgress | null;
+  claimableMilestonesCount?: number;
+  onlineSession?: OnlineMatchSessionConfig | null;
+  onOpenKiosco?: () => void;
   onClaimMatchReward?: (selection: ClaimedRewardSelection) => Promise<void> | void;
   onMatchUpdate: (match: MatchState) => void;
   onMatchFinished: (match: MatchState, chronicle?: MatchChronicle) => void;
@@ -80,10 +154,6 @@ interface MatchScreenProps {
   onRestartMatch: () => void;
   onNewDraft?: () => void;
 }
-
-type RevealPayload =
-  | { kind: 'player'; template: PlayerCardTemplate }
-  | { kind: 'coach'; coach: Coach; actionLabel: string; actionDetail: string };
 
 type IntroStage =
   | 'vs'
@@ -93,6 +163,23 @@ type IntroStage =
   | 'handoff_start'
   | 'live';
 
+interface InspectedCardState {
+  template: PlayerCardTemplate;
+  liveAttack?: number;
+  liveDefense?: number;
+  liveEffect?: EffectCode;
+  liveEffectDescription?: string;
+}
+
+interface HandDragPreview {
+  handIndex: number;
+  tpl: PlayerCardTemplate;
+  currentX: number;
+  currentY: number;
+  hoverTargetId: string | null;
+  overPitch: boolean;
+}
+
 export const MatchScreen: React.FC<MatchScreenProps> = ({
   catalog,
   initialMatch,
@@ -101,6 +188,12 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
   nextEditionNumber = 1,
   unlockedCardIds = [],
   unlockedCoachIds = [],
+  needsStarterDraftAfterTutorial = false,
+  coinBreakdown = null,
+  trackedKioscoProgress = null,
+  claimableMilestonesCount = 0,
+  onlineSession = null,
+  onOpenKiosco,
   onClaimMatchReward,
   onMatchUpdate,
   onMatchFinished,
@@ -109,13 +202,29 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
   onNewDraft,
 }) => {
   const [match, setMatch] = useState<MatchState>(initialMatch);
+  const [onlineRoom, setOnlineRoom] = useState<OnlineRoomPublicDoc | null>(
+    () => onlineSession?.initialRoom ?? null,
+  );
+  const [onlinePriv, setOnlinePriv] = useState<OnlineRoomPrivateState | null>(
+    () => onlineSession?.initialPrivateState ?? null,
+  );
+  const [submittingOnlineMove, setSubmittingOnlineMove] = useState(false);
+  const [remainingTurnSeconds, setRemainingTurnSeconds] = useState<number>(
+    ONLINE_TURN_SECONDS,
+  );
+  const [clockTick, setClockTick] = useState<number>(() => Date.now());
+
   const isFreshMatch =
     initialMatch.turnNumber === 1 &&
     initialMatch.cardsPlayedCount === 0 &&
     initialMatch.combatLog.length <= 1;
 
   const [introStage, setIntroStage] = useState<IntroStage>(
-    isFreshMatch && !initialMatch.isTutorial ? 'vs' : 'live',
+    initialMatch.isOnline
+      ? 'live'
+      : isFreshMatch && !initialMatch.isTutorial
+        ? 'vs'
+        : 'live',
   );
   const [tutorialStep, setTutorialStep] = useState<GuidedTutorialStep>(() =>
     initialMatch.isTutorial ? 'anatomy' : 'completed',
@@ -145,12 +254,17 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
     rarity: PlayerCardTemplate['rarity'];
     photoUrl?: string;
   } | null>(null);
-  const [hoveredHistoryId, setHoveredHistoryId] = useState<string | null>(null);
-  const [inspectedCard, setInspectedCard] = useState<PlayerCardTemplate | null>(null);
+  const [showOnlineVsIntro, setShowOnlineVsIntro] = useState(
+    () => Boolean(initialMatch.isOnline && isFreshMatch),
+  );
+  const [showMobileHistory, setShowMobileHistory] = useState(false);
+  const [inspectedCard, setInspectedCard] = useState<InspectedCardState | null>(null);
   const [mobileSelectedHandIdx, setMobileSelectedHandIdx] = useState<number | null>(null);
+  const [handDrag, setHandDrag] = useState<HandDragPreview | null>(null);
   const [bannerMessage, setBannerMessage] = useState<string | null>(null);
+  const [cinematicBanner, setCinematicBanner] = useState<MatchCinematicBanner | null>(null);
   const [rivalSpotlight, setRivalSpotlight] = useState<string | null>(null);
-  const [rivalReveal, setRivalReveal] = useState<RevealPayload | null>(null);
+  const [cardReveal, setCardReveal] = useState<MatchRevealPayload | null>(null);
   const [turnBanner, setTurnBanner] = useState<'player' | 'ai' | null>(null);
   const [dtBubble, setDtBubble] = useState<{
     side: 'player' | 'ai';
@@ -171,13 +285,213 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
   const [finishedChronicle, setFinishedChronicle] = useState<MatchChronicle | null>(null);
   const [showRewardPicker, setShowRewardPicker] = useState(false);
   const [claimedRewardName, setClaimedRewardName] = useState<string | null>(null);
+  const [boardImpactPulse, setBoardImpactPulse] = useState(false);
+  const [lungeState, setLungeState] = useState<{
+    unitId: string;
+    dx: number;
+    dy: number;
+  } | null>(null);
+  const [particleBursts, setParticleBursts] = useState<PitchParticleBurst[]>([]);
+  const [flashEventId, setFlashEventId] = useState(0);
+  const particleBurstIdRef = useRef(0);
   const [abueloLiveComment, setAbueloLiveComment] = useState<{
+    id: number;
     kind: 'player_big_goal' | 'ai_big_goal';
     text: string;
   } | null>(null);
+  const [abueloHovered, setAbueloHovered] = useState(false);
+  const abueloIdRef = useRef(0);
+  const abueloRemainingMsRef = useRef(10000);
+  const abueloStartedAtRef = useRef(0);
   const prevSideRef = useRef(initialMatch.activeSide);
-  const isDraggingAttackRef = useRef(false);
-  const justSelectedViaPointerDownRef = useRef<string | null>(null);
+  const pitchSectionRef = useRef<HTMLElement | null>(null);
+  const handTrayRef = useRef<HTMLDivElement | null>(null);
+  const revealTimerRef = useRef<number | null>(null);
+  const cinematicTimerRef = useRef<number | null>(null);
+  const cinematicIdRef = useRef(0);
+  const longPressTimerRef = useRef<number | null>(null);
+  const longPressOriginRef = useRef<{ x: number; y: number } | null>(null);
+  const suppressHandClickRef = useRef(false);
+  const suppressPitchClickRef = useRef<string | null>(null);
+  const handDragCandidateRef = useRef<{
+    handIndex: number;
+    tpl: PlayerCardTemplate;
+    startX: number;
+    startY: number;
+    currentX: number;
+    currentY: number;
+    pointerType: string;
+    pointerId: number;
+    engaged: boolean;
+    cancelledForScroll: boolean;
+  } | null>(null);
+  const attackPressRef = useRef<{
+    unitId: string;
+    startX: number;
+    startY: number;
+    rect: DOMRect;
+    movedPastThreshold: boolean;
+  } | null>(null);
+  const lastProcessedSeqRef = useRef<number>(onlineSession?.initialRoom.seq ?? 0);
+  const timeoutClaimedSeqRef = useRef<number>(-1);
+  const turnDrawClaimedSeqRef = useRef<number>(-1);
+  const rematchDealMatchIdRef = useRef<string>('');
+  const prevOnlineMatchIdRef = useRef<string>(initialMatch.id);
+
+  const showCardReveal = (payload: MatchRevealPayload, durationMs = 1550) => {
+    if (revealTimerRef.current !== null) {
+      window.clearTimeout(revealTimerRef.current);
+    }
+    setCardReveal(payload);
+    revealTimerRef.current = window.setTimeout(() => {
+      setCardReveal(null);
+      revealTimerRef.current = null;
+    }, durationMs);
+  };
+
+  const showCinematicBanner = (banner: MatchCinematicBanner | null, durationMs = 1850) => {
+    if (!banner) return;
+    if (cinematicTimerRef.current !== null) {
+      window.clearTimeout(cinematicTimerRef.current);
+    }
+    setCinematicBanner(banner);
+    cinematicTimerRef.current = window.setTimeout(() => {
+      setCinematicBanner(null);
+      cinematicTimerRef.current = null;
+    }, durationMs);
+  };
+
+  const clearLongPressTimer = () => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+    longPressOriginRef.current = null;
+  };
+
+  const triggerBoardImpact = () => {
+    setBoardImpactPulse(false);
+    window.requestAnimationFrame(() => {
+      setBoardImpactPulse(true);
+    });
+    window.setTimeout(() => setBoardImpactPulse(false), 350);
+  };
+
+  const getTargetElement = (key: string): HTMLElement | null => {
+    if (key === 'top_dt' || key === 'rival_dt') {
+      return document.querySelector('[data-testid="rival-dt-shield"]');
+    }
+    if (key === 'bottom_dt' || key === 'player_dt') {
+      return document.querySelector('[data-testid="player-dt-shield"]');
+    }
+    return document.querySelector(`[data-unit-id="${key}"]`);
+  };
+
+  const getRectCenter = (key: string): { x: number; y: number } | null => {
+    const el = getTargetElement(key);
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 && r.height === 0) return null;
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  };
+
+  const spawnPitchBurst = (
+    kind: PitchEffectKind,
+    targetKey: string,
+    fromKey?: string,
+  ) => {
+    const to = getRectCenter(targetKey);
+    if (!to) return;
+    const from = fromKey ? getRectCenter(fromKey) : null;
+    const id = ++particleBurstIdRef.current;
+    setParticleBursts((prev) => [
+      ...prev.slice(-10),
+      {
+        id,
+        kind,
+        x: to.x,
+        y: to.y,
+        fromX: from?.x,
+        fromY: from?.y,
+      },
+    ]);
+    window.setTimeout(() => {
+      setParticleBursts((prev) => prev.filter((b) => b.id !== id));
+    }, 660);
+  };
+
+  const triggerPhysicalLunge = (attackerId: string, targetKey: string) => {
+    const from = getRectCenter(attackerId);
+    const to = getRectCenter(targetKey);
+    if (from && to) {
+      setLungeState({
+        unitId: attackerId,
+        dx: Math.round((to.x - from.x) * 0.88),
+        dy: Math.round((to.y - from.y) * 0.88),
+      });
+    } else {
+      setLungeState({ unitId: attackerId, dx: 0, dy: -48 });
+    }
+    window.setTimeout(() => {
+      setLungeState((curr) => (curr?.unitId === attackerId ? null : curr));
+    }, 480);
+  };
+
+  const mapEffectToBurstKind = (effect?: EffectCode): PitchEffectKind | null => {
+    switch (effect) {
+      case 'E1':
+        return 'provocar';
+      case 'E2':
+        return 'carga';
+      case 'E3':
+      case 'E4':
+      case 'E5':
+      case 'E7':
+        return 'grito';
+      case 'E6':
+        return 'estertor';
+      default:
+        return null;
+    }
+  };
+
+  const triggerSummonParticles = (
+    unitId: string,
+    rarity?: PlayerCardTemplate['rarity'],
+    effect?: EffectCode,
+  ) => {
+    const burstKind =
+      rarity === 'legendaria' ? 'legendaria' : mapEffectToBurstKind(effect);
+    if (rarity === 'legendaria') {
+      setFlashEventId((n) => n + 1);
+    }
+    if (!burstKind) return;
+    window.setTimeout(() => {
+      spawnPitchBurst(burstKind, unitId);
+    }, 55);
+  };
+
+  const emitKoAndEstertorEffects = (beforeState: MatchState, afterState: MatchState) => {
+    const afterIds = new Set([
+      ...afterState.player.pitch.map((u) => u.instanceId),
+      ...afterState.ai.pitch.map((u) => u.instanceId),
+    ]);
+    const fallen = [
+      ...beforeState.player.pitch,
+      ...beforeState.ai.pitch,
+    ].filter((u) => !afterIds.has(u.instanceId));
+    if (fallen.length === 0) return;
+    for (const u of fallen) {
+      spawnPitchBurst(u.effect === 'E6' ? 'estertor' : 'ko', u.instanceId);
+    }
+    const hasEstertor = fallen.some((u) => u.effect === 'E6');
+    window.setTimeout(() => {
+      soundFx.unitDestroyed(soundEnabled);
+      if (hasEstertor) {
+        soundFx.abilityTrigger('E6', soundEnabled);
+      }
+    }, 150);
+  };
 
   const triggerAbueloLiveComment = (
     kind: 'player_big_goal' | 'ai_big_goal',
@@ -197,18 +511,49 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
       rivalClubName: rivalClubObj?.name ?? 'el rival',
       decade: rivalSeasonObj?.decadeStart,
     });
-    setAbueloLiveComment({ kind, text });
-    window.setTimeout(() => {
-      setAbueloLiveComment((curr) => (curr?.text === text ? null : curr));
-    }, 4600);
+    abueloRemainingMsRef.current = 10000;
+    abueloStartedAtRef.current = Date.now();
+    setAbueloHovered(false);
+    setAbueloLiveComment({
+      id: ++abueloIdRef.current,
+      kind,
+      text,
+    });
   };
 
-  // Quick VS Intro transition into Mulligan
+  // Manage 10s Abuelo Horacio commentary auto-dismissal with hover/touch pause support
+  useEffect(() => {
+    if (!abueloLiveComment) return;
+    if (abueloHovered) {
+      const elapsed = Date.now() - abueloStartedAtRef.current;
+      abueloRemainingMsRef.current = Math.max(
+        600,
+        abueloRemainingMsRef.current - elapsed,
+      );
+      return;
+    }
+    abueloStartedAtRef.current = Date.now();
+    const commentId = abueloLiveComment.id;
+    const timer = window.setTimeout(() => {
+      setAbueloLiveComment((curr) => (curr?.id === commentId ? null : curr));
+    }, abueloRemainingMsRef.current);
+    return () => window.clearTimeout(timer);
+  }, [abueloLiveComment, abueloHovered]);
+
+  // Broadcast VS Intro transition into Mulligan (2.0s + crowd roar, click-to-skip supported)
   useEffect(() => {
     if (introStage !== 'vs') return;
-    const t = window.setTimeout(() => setIntroStage('mulligan_p1'), 850);
+    soundFx.crowdRoar(soundEnabled);
+    const t = window.setTimeout(() => setIntroStage('mulligan_p1'), 2000);
     return () => window.clearTimeout(t);
-  }, [introStage]);
+  }, [introStage, soundEnabled]);
+
+  useEffect(() => {
+    if (!showOnlineVsIntro) return;
+    soundFx.crowdRoar(soundEnabled);
+    const t = window.setTimeout(() => setShowOnlineVsIntro(false), 2000);
+    return () => window.clearTimeout(t);
+  }, [showOnlineVsIntro, soundEnabled]);
 
   // Sync body state for accessibility / verification
   useEffect(() => {
@@ -235,7 +580,8 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
         editionNumber: nextEditionNumber,
       });
       setFinishedChronicle(chronicle);
-      if (match.winner === 'player' || match.isLocalPvp) {
+      const localWinSide = match.onlineLocalSide ?? 'player';
+      if (match.winner === localWinSide || match.isLocalPvp) {
         soundFx.victory(soundEnabled);
       } else {
         soundFx.defeat(soundEnabled);
@@ -248,6 +594,7 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
       } else if (
         match.winner === 'player' &&
         !match.isLocalPvp &&
+        !match.isOnline &&
         match.mode !== 'draft' &&
         onClaimMatchReward
       ) {
@@ -266,14 +613,16 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
     soundEnabled,
   ]);
 
-  // Turn transition banner + sound (solo vs AI; PvP uses handoff curtain)
+  // Turn transition banner + sound (solo vs AI + online; PvP uses handoff curtain)
   useEffect(() => {
     setMobileSelectedHandIdx(null);
     if (introStage !== 'live' || match.isLocalPvp) return;
+    if (match.isOnline && onlineRoom?.status !== 'playing') return;
+    const localSide = match.onlineLocalSide ?? 'player';
     if (prevSideRef.current !== match.activeSide && !match.winner) {
       prevSideRef.current = match.activeSide;
       setTurnBanner(match.activeSide);
-      if (match.activeSide === 'player') {
+      if (match.activeSide === localSide) {
         soundFx.turnStartPlayer(soundEnabled);
         soundFx.cardDraw(soundEnabled);
         if (match.isTutorial && match.turnNumber >= 2) {
@@ -285,7 +634,308 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
       const timer = window.setTimeout(() => setTurnBanner(null), 1150);
       return () => window.clearTimeout(timer);
     }
-  }, [introStage, match, soundEnabled]);
+  }, [introStage, match, onlineRoom?.status, soundEnabled]);
+
+  // Online Firestore room & private state subscriptions
+  useEffect(() => {
+    if (!onlineSession) return;
+    const { roomCode, uid } = onlineSession;
+    const unsubRoom = subscribeToOnlineRoom(
+      roomCode,
+      (room) => {
+        if (room) setOnlineRoom(room);
+      },
+      (err) => {
+        setBannerMessage(err.message || 'Error de conexión con la sala.');
+      },
+    );
+    const unsubPriv = subscribeToOnlinePrivateState(
+      roomCode,
+      uid,
+      (priv) => {
+        if (priv) setOnlinePriv(priv);
+      },
+      (err) => {
+        setBannerMessage(err.message || 'Error leyendo tu mano privada.');
+      },
+    );
+    return () => {
+      unsubRoom();
+      unsubPriv();
+    };
+  }, [onlineSession]);
+
+  // Reconstruct MatchState whenever online room or private state updates + handle rematch / draw / remote animations
+  useEffect(() => {
+    if (!onlineSession || !onlineRoom || !onlinePriv) return;
+    const localSide = onlinePriv.side;
+
+    // 1. Rematch private card re-deal when matchId advances
+    if (
+      onlineRoom.matchId !== onlinePriv.matchId &&
+      rematchDealMatchIdRef.current !== onlineRoom.matchId
+    ) {
+      rematchDealMatchIdRef.current = onlineRoom.matchId;
+      dealOnlineRematchPrivateCards({
+        code: onlineRoom.code,
+        uid: onlineSession.uid,
+        targetMatchId: onlineRoom.matchId,
+      }).catch(() => {
+        rematchDealMatchIdRef.current = '';
+      });
+      return;
+    }
+
+    // 2. Claim turn-start card draw atomically when active player starts a new turn
+    if (
+      onlineRoom.status === 'playing' &&
+      onlineRoom.pendingTurnDraw &&
+      onlineRoom.activeSide === localSide &&
+      onlineRoom.matchId === onlinePriv.matchId &&
+      turnDrawClaimedSeqRef.current !== onlineRoom.seq
+    ) {
+      turnDrawClaimedSeqRef.current = onlineRoom.seq;
+      claimOnlineTurnStartDraw(onlineRoom.code, onlineSession.uid).catch(() => {
+        turnDrawClaimedSeqRef.current = -1;
+      });
+    }
+
+    // 3. Reset end-of-match UI flags cleanly when entering a rematch round
+    if (prevOnlineMatchIdRef.current !== onlineRoom.matchId) {
+      prevOnlineMatchIdRef.current = onlineRoom.matchId;
+      setReportedFinish(false);
+      setFinishedChronicle(null);
+      setClaimedRewardName(null);
+      setMulliganSelected([]);
+      setPaused(false);
+      setSelectedAttackerId(null);
+      setAttackLine(null);
+      lastProcessedSeqRef.current = onlineRoom.seq;
+    }
+
+    // 4. Sync MatchState
+    setMatch((prev) =>
+      buildLocalMatchStateFromOnlineRoom({
+        room: onlineRoom,
+        myPrivateState: onlinePriv,
+        catalog,
+        existingLocalMatch: prev,
+      }),
+    );
+
+    // 5. Play remote animations / SFX / custom audio when rival emits a new event
+    const ev = onlineRoom.lastEvent;
+    if (ev && ev.seq > lastProcessedSeqRef.current) {
+      lastProcessedSeqRef.current = ev.seq;
+      if (ev.bySide !== localSide) {
+        const tpl = ev.templateId
+          ? findAnyPlayableCard(catalog, ev.templateId)
+          : undefined;
+        const rivalDisplayName =
+          (localSide === 'player'
+            ? onlineRoom.guestParticipant?.name
+            : onlineRoom.hostParticipant?.name) ?? 'Rival';
+        const rivalClubObj = catalog.clubs.find(
+          (c) =>
+            c.id ===
+            (localSide === 'player'
+              ? onlineRoom.guestParticipant?.clubId
+              : onlineRoom.hostParticipant?.clubId),
+        );
+        if (ev.kind === 'summon') {
+          if (tpl) {
+            showCardReveal(
+              {
+                kind: 'player',
+                template: tpl,
+                actorLabel: `Jugada de ${rivalDisplayName}`,
+                club: rivalClubObj,
+              },
+              1450,
+            );
+            if (tpl.rarity === 'legendaria') {
+              showCinematicBanner(
+                buildLegendariaBanner(++cinematicIdRef.current, tpl),
+              );
+            }
+          }
+          const isHigh = tpl?.rarity === 'epica' || tpl?.rarity === 'legendaria';
+          soundFx.summon(soundEnabled, isHigh, tpl?.effect);
+          if (tpl?.audioId && photos[tpl.audioId]) {
+            soundFx.playCustomAudio(photos[tpl.audioId], soundEnabled);
+          }
+          if (ev.targetId) {
+            setLastSummonedId(ev.targetId);
+            window.setTimeout(() => setLastSummonedId(null), 700);
+            triggerSummonParticles(ev.targetId, tpl?.rarity, tpl?.effect);
+          }
+        } else if (ev.kind === 'spell') {
+          if (tpl) {
+            showCardReveal(
+              {
+                kind: 'player',
+                template: tpl,
+                actorLabel: `Hechizo de ${rivalDisplayName}`,
+                isSpell: true,
+                club: rivalClubObj,
+              },
+              1650,
+            );
+          }
+          const customAudio =
+            (tpl?.audioId && photos[tpl.audioId]) || tpl?.spellEffect?.audioPath;
+          if (customAudio) {
+            soundFx.playCustomAudio(customAudio, soundEnabled);
+          } else {
+            soundFx.spellCast(soundEnabled);
+          }
+          if (
+            ev.damage > 0 &&
+            (tpl?.spellEffect?.kind === 'damage_rival_dt' ||
+              tpl?.spellEffect?.kind === 'drain_gol')
+          ) {
+            soundFx.gol(soundEnabled);
+            setGoalFlashSide(localSide);
+            spawnPitchBurst('gol', 'bottom_dt', 'top_dt');
+            triggerFloatingPop('bottom_dt', `-${ev.damage} ¡GOL!`);
+            if (ev.damage >= 5) {
+              showCinematicBanner(
+                buildBigGoalBanner(
+                  ++cinematicIdRef.current,
+                  ev.damage,
+                  tpl?.name ?? rivalDisplayName,
+                ),
+              );
+            }
+            window.setTimeout(() => setGoalFlashSide(null), 900);
+          } else if (ev.targetId) {
+            spawnPitchBurst('tackle', ev.targetId, 'top_dt');
+            if (ev.damage > 0) triggerFloatingPop(ev.targetId, `-${ev.damage}`);
+          }
+        } else if (ev.kind === 'attack') {
+          const targetPopKey = ev.targetId === 'rival_dt' ? 'bottom_dt' : ev.targetId;
+          if (ev.attackerId) {
+            setActiveAttackerId(ev.attackerId);
+            triggerPhysicalLunge(ev.attackerId, targetPopKey);
+          }
+          setImpactTargetId(targetPopKey);
+          if (ev.targetId === 'rival_dt') {
+            soundFx.gol(soundEnabled);
+            setGoalFlashSide(localSide);
+            triggerBoardImpact();
+            setFlashEventId((n) => n + 1);
+            spawnPitchBurst('gol', 'bottom_dt', ev.attackerId || 'top_dt');
+            window.setTimeout(() => setGoalFlashSide(null), 900);
+            triggerFloatingPop('bottom_dt', `-${ev.damage} GOL`);
+            if (ev.damage >= 4 || Boolean(onlineRoom.winner)) {
+              setGoalShotEvent({ id: ++goalEventIdRef.current, side: localSide });
+            }
+            if (ev.damage >= 5) {
+              showCinematicBanner(
+                buildBigGoalBanner(
+                  ++cinematicIdRef.current,
+                  ev.damage,
+                  rivalDisplayName,
+                ),
+              );
+            }
+          } else {
+            soundFx.attack(soundEnabled, ev.damage >= 3 ? 1.5 : 1);
+            spawnPitchBurst('tackle', targetPopKey, ev.attackerId || 'top_dt');
+            if (ev.damage >= 3) triggerBoardImpact();
+            triggerFloatingPop(targetPopKey, `-${ev.damage}`);
+          }
+          window.setTimeout(() => {
+            setActiveAttackerId(null);
+            setImpactTargetId(null);
+          }, 500);
+        } else if (ev.kind === 'coach_armor') {
+          const rivalCoach =
+            findAnyCoach(
+              catalog,
+              (localSide === 'player'
+                ? onlineRoom.guestParticipant
+                : onlineRoom.hostParticipant
+              )?.coachId,
+            ) ?? match.ai.coach;
+          const rivalCoachImg = resolveCoachPortrait(
+            photos,
+            rivalCoach.id,
+            rivalCoach.photoId,
+            getClubAssets(rivalClubObj?.id).defaultCoachPortrait,
+          );
+          showCardReveal(
+            {
+              kind: 'coach',
+              coach: rivalCoach,
+              coachPhoto: rivalCoachImg,
+              actionLabel: '+1 Armadura (1 Aura)',
+              actionDetail: 'El DT rival suma +1 de Armadura acumulable.',
+              actorLabel: `Orden de ${rivalDisplayName}`,
+              theme: getClubTheme(rivalClubObj?.id, rivalClubObj),
+            },
+            1350,
+          );
+          soundFx.coachPower(soundEnabled);
+          triggerFloatingPop('top_dt', '+1 ARM');
+        } else if (ev.kind === 'coach_attack') {
+          const targetPopKey = ev.targetId === 'rival_dt' ? 'bottom_dt' : ev.targetId;
+          setImpactTargetId(targetPopKey);
+          if (ev.targetId === 'rival_dt') {
+            soundFx.gol(soundEnabled);
+            setGoalFlashSide(localSide);
+            spawnPitchBurst('gol', 'bottom_dt', 'top_dt');
+            triggerFloatingPop('bottom_dt', '-1 GOL');
+            window.setTimeout(() => setGoalFlashSide(null), 900);
+          } else {
+            soundFx.attack(soundEnabled);
+            spawnPitchBurst('tackle', targetPopKey, 'top_dt');
+            triggerFloatingPop(targetPopKey, '-1');
+          }
+          window.setTimeout(() => setImpactTargetId(null), 500);
+        } else if (ev.kind === 'timeout_end_turn') {
+          setBannerMessage('Tiempo cumplido (45s). Cambio de turno.');
+          window.setTimeout(() => setBannerMessage(null), 2400);
+        }
+      }
+    }
+  }, [onlineSession, onlineRoom, onlinePriv, catalog, photos, soundEnabled]);
+
+  // 45-second Turn Timer + Auto-Timeout Claim in Online Mode
+  useEffect(() => {
+    if (!onlineSession || !onlineRoom) return;
+    if (onlineRoom.status !== 'playing' || onlineRoom.winner) return;
+
+    const updateTimer = () => {
+      const now = Date.now();
+      setClockTick(now);
+      setRemainingTurnSeconds(getTurnSecondsRemaining(onlineRoom.turnDeadlineMs, now));
+      if (
+        isEligibleOnlineTurnTimeout({ room: onlineRoom, nowMs: now }) &&
+        timeoutClaimedSeqRef.current !== onlineRoom.seq
+      ) {
+        timeoutClaimedSeqRef.current = onlineRoom.seq;
+        claimOnlineTurnTimeout(onlineRoom.code, onlineSession.uid).catch(() => {
+          timeoutClaimedSeqRef.current = -1;
+        });
+      }
+    };
+
+    updateTimer();
+    const interval = window.setInterval(updateTimer, 500);
+    return () => window.clearInterval(interval);
+  }, [onlineSession, onlineRoom]);
+
+  // 15-second Online Presence Heartbeat
+  useEffect(() => {
+    if (!onlineSession || !onlineRoom || !onlinePriv) return;
+    if (onlineRoom.status !== 'mulligan' && onlineRoom.status !== 'playing') return;
+    sendOnlineHeartbeat(onlineRoom.code, onlineSession.uid, onlinePriv.side);
+    const interval = window.setInterval(() => {
+      sendOnlineHeartbeat(onlineRoom.code, onlineSession.uid, onlinePriv.side);
+    }, 15000);
+    return () => window.clearInterval(interval);
+  }, [onlineSession, onlineRoom?.code, onlineRoom?.status, onlinePriv?.side]);
 
   const showSpeech = (side: 'player' | 'ai', text: string) => {
     setDtBubble({ side, text });
@@ -305,37 +955,226 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
     }, 1050);
   };
 
-  // Live Hearthstone red targeting arrow tracking pointer move + drag release
+  const openInspectTemplate = (tpl: PlayerCardTemplate) => {
+    setInspectedCard({ template: tpl });
+  };
+
+  const openInspectUnit = (unit: MatchState['player']['pitch'][number]) => {
+    const baseTpl: PlayerCardTemplate = findAnyPlayableCard(catalog, unit.templateId) ?? {
+      id: unit.templateId,
+      clubId: unit.clubId ?? bottomParticipant.clubId,
+      seasonId: bottomParticipant.seasonId,
+      numberInSeason: 0,
+      name: unit.name,
+      position: unit.position,
+      aura: unit.baseAura,
+      attack: unit.baseAttack,
+      defense: unit.baseDefense,
+      effect: unit.effect,
+      effectDescription: unit.effectDescription,
+      rarity: unit.rarity,
+      historicalNote: 'Jugador convocado en cancha.',
+      photoId: unit.photoId,
+    };
+    setInspectedCard({
+      template: baseTpl,
+      liveAttack: getEffectiveAttack(unit),
+      liveDefense: getRemainingDefense(unit),
+      liveEffect: unit.effect,
+      liveEffectDescription: unit.effectDescription,
+    });
+  };
+
+  const startLongPress = (x: number, y: number, onHold: () => void) => {
+    clearLongPressTimer();
+    longPressOriginRef.current = { x, y };
+    longPressTimerRef.current = window.setTimeout(() => {
+      longPressTimerRef.current = null;
+      longPressOriginRef.current = null;
+      onHold();
+    }, LONG_PRESS_HOLD_MS);
+  };
+
+  const latestInteractionRef = useRef({
+    playHandCard: (_idx: number, _targetId?: string) => {},
+    attackWithUnit: (_attackerId: string, _targetId: string) => {},
+    cancelTargeting: () => {},
+    showBlockedToast: () => {},
+    bottomPitchIds: new Set<string>(),
+    topPitchIds: new Set<string>(),
+    possibleAttackTargets: [] as string[],
+    selectedAttackerId: null as string | null,
+  });
+
+  // Global Pointer Coordinator: Drag-to-Play, Drag-to-Attack (with tap fallback), and Long-Press cancel
   useEffect(() => {
-    if (!selectedAttackerId) {
-      setAttackLine(null);
-      return;
-    }
+    const resolveHoverTargetForCard = (
+      tpl: PlayerCardTemplate,
+      x: number,
+      y: number,
+    ): string | null => {
+      const hitEl = document.elementFromPoint(x, y);
+      const unitEl = hitEl?.closest('[data-unit-id]') as HTMLElement | null;
+      const unitId = unitEl?.dataset.unitId ?? null;
+      if (!unitId) return null;
+      const isAllyTargeted =
+        tpl.effect === 'E4' ||
+        tpl.effect === 'E5' ||
+        tpl.spellEffect?.requiresTarget === 'ally';
+      if (isAllyTargeted && latestInteractionRef.current.bottomPitchIds.has(unitId)) {
+        return unitId;
+      }
+      if (
+        tpl.spellEffect?.requiresTarget === 'enemy' &&
+        latestInteractionRef.current.topPitchIds.has(unitId)
+      ) {
+        return unitId;
+      }
+      return null;
+    };
+
+    const isOverPitchDropZone = (x: number, y: number): boolean => {
+      const pitchRect = pitchSectionRef.current?.getBoundingClientRect();
+      if (isPointInsideRect(x, y, pitchRect)) return true;
+      const handRect = handTrayRef.current?.getBoundingClientRect();
+      return Boolean(handRect && y < handRect.top - 12);
+    };
 
     const onPointerMove = (e: PointerEvent) => {
-      setAttackLine((prev) =>
-        prev ? { ...prev, x2: e.clientX, y2: e.clientY } : null,
-      );
+      if (
+        longPressOriginRef.current &&
+        shouldCancelLongPress(
+          e.clientX - longPressOriginRef.current.x,
+          e.clientY - longPressOriginRef.current.y,
+        )
+      ) {
+        clearLongPressTimer();
+      }
+
+      const cand = handDragCandidateRef.current;
+      if (cand && !cand.cancelledForScroll) {
+        cand.currentX = e.clientX;
+        cand.currentY = e.clientY;
+        const dx = e.clientX - cand.startX;
+        const dy = e.clientY - cand.startY;
+        if (!cand.engaged) {
+          const intent = evaluateHandDragIntent({
+            pointerType: cand.pointerType,
+            dx,
+            dy,
+          });
+          if (intent === 'scroll') {
+            cand.cancelledForScroll = true;
+            handDragCandidateRef.current = null;
+          } else if (intent === 'drag') {
+            cand.engaged = true;
+            clearLongPressTimer();
+            suppressHandClickRef.current = true;
+            setMobileSelectedHandIdx(null);
+            setHoveredCardInfo(null);
+          }
+        }
+        if (cand.engaged) {
+          setHandDrag({
+            handIndex: cand.handIndex,
+            tpl: cand.tpl,
+            currentX: e.clientX,
+            currentY: e.clientY,
+            hoverTargetId: resolveHoverTargetForCard(cand.tpl, e.clientX, e.clientY),
+            overPitch: isOverPitchDropZone(e.clientX, e.clientY),
+          });
+        }
+      }
+
+      const atk = attackPressRef.current;
+      if (atk) {
+        const dx = e.clientX - atk.startX;
+        const dy = e.clientY - atk.startY;
+        if (!atk.movedPastThreshold && isAttackDragGesture(dx, dy)) {
+          atk.movedPastThreshold = true;
+          clearLongPressTimer();
+          suppressPitchClickRef.current = atk.unitId;
+          setSelectedAttackerId(atk.unitId);
+          setAttackLine({
+            x1: atk.rect.left + atk.rect.width / 2,
+            y1: atk.rect.top + atk.rect.height / 2,
+            x2: e.clientX,
+            y2: e.clientY,
+          });
+        } else if (atk.movedPastThreshold) {
+          setAttackLine((prev) =>
+            prev ? { ...prev, x2: e.clientX, y2: e.clientY } : null,
+          );
+        }
+      } else if (latestInteractionRef.current.selectedAttackerId) {
+        setAttackLine((prev) =>
+          prev ? { ...prev, x2: e.clientX, y2: e.clientY } : null,
+        );
+      }
     };
 
     const onPointerUp = (e: PointerEvent) => {
-      if (!isDraggingAttackRef.current) return;
-      isDraggingAttackRef.current = false;
-      const hitEl = document.elementFromPoint(e.clientX, e.clientY);
-      const targetEl = hitEl?.closest('[data-attack-target]') as HTMLElement | null;
-      const targetId = targetEl?.dataset.attackTarget;
-      if (targetId && targetId !== selectedAttackerId) {
-        // Trigger attack via synthetic dispatch handled below
-        targetEl.click();
+      clearLongPressTimer();
+
+      const cand = handDragCandidateRef.current;
+      handDragCandidateRef.current = null;
+      if (cand?.engaged) {
+        setHandDrag(null);
+        const directTargetId = resolveHoverTargetForCard(
+          cand.tpl,
+          e.clientX,
+          e.clientY,
+        );
+        if (directTargetId) {
+          latestInteractionRef.current.playHandCard(cand.handIndex, directTargetId);
+        } else if (isOverPitchDropZone(e.clientX, e.clientY)) {
+          latestInteractionRef.current.playHandCard(cand.handIndex);
+        }
       }
+
+      const atk = attackPressRef.current;
+      attackPressRef.current = null;
+      if (atk?.movedPastThreshold) {
+        const hitEl = document.elementFromPoint(e.clientX, e.clientY);
+        const targetEl = hitEl?.closest('[data-attack-target]') as HTMLElement | null;
+        const targetId = targetEl?.dataset.attackTarget;
+        if (targetId && targetId !== atk.unitId) {
+          if (latestInteractionRef.current.possibleAttackTargets.includes(targetId)) {
+            latestInteractionRef.current.attackWithUnit(atk.unitId, targetId);
+          } else {
+            latestInteractionRef.current.showBlockedToast();
+            latestInteractionRef.current.cancelTargeting();
+          }
+        } else {
+          latestInteractionRef.current.cancelTargeting();
+        }
+      }
+    };
+
+    const onPointerCancel = () => {
+      clearLongPressTimer();
+      handDragCandidateRef.current = null;
+      setHandDrag(null);
+      if (attackPressRef.current?.movedPastThreshold) {
+        latestInteractionRef.current.cancelTargeting();
+      }
+      attackPressRef.current = null;
     };
 
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerCancel);
     return () => {
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerCancel);
     };
+  }, []);
+
+  useEffect(() => {
+    if (!selectedAttackerId) {
+      setAttackLine(null);
+    }
   }, [selectedAttackerId]);
 
   // Keyboard shortcuts (Escape / P for pause)
@@ -358,10 +1197,11 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [introStage, match.phase, match.winner, selectedAttackerId]);
 
-  // Step-by-step Rival AI Turn Execution + Big Left Card Reveal (disabled in Local 1v1 PvP)
+  // Step-by-step Rival AI Turn Execution + Big Card/Spell Reveal (disabled in Local 1v1 PvP & Online)
   useEffect(() => {
     if (
       match.isLocalPvp ||
+      match.isOnline ||
       introStage !== 'live' ||
       match.winner ||
       match.activeSide !== 'ai' ||
@@ -380,41 +1220,113 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
       const afterPitchCount = res.state.player.pitch.length + res.state.ai.pitch.length;
 
       if (nextAction.type === 'summon') {
-        const tpl = catalog.players.find((p) => p.id === nextAction.templateId);
+        const tpl = findAnyPlayableCard(catalog, nextAction.templateId);
+        const isSpellCard = tpl?.cardKind === 'hechizo';
         if (tpl) {
-          setRivalReveal({ kind: 'player', template: tpl });
-          window.setTimeout(() => setRivalReveal(null), 1150);
+          showCardReveal(
+            {
+              kind: 'player',
+              template: tpl,
+              actorLabel: isSpellCard
+                ? `Hechizo de ${match.ai.name}`
+                : 'Jugada Rival',
+              isSpell: isSpellCard,
+              club: topClub,
+            },
+            isSpellCard ? 1650 : 1400,
+          );
         }
-        const isHighRarity =
-          tpl?.rarity === 'epica' || tpl?.rarity === 'legendaria';
-        soundFx.summon(soundEnabled, isHighRarity);
-        if (tpl && tpl.effect !== 'E0') {
-          window.setTimeout(() => soundFx.effectTrigger(soundEnabled), 180);
-        }
-        if (res.summonedUnitId) {
-          setLastSummonedId(res.summonedUnitId);
-          window.setTimeout(() => setLastSummonedId(null), 700);
-          if (tpl?.effect === 'E1') {
-            triggerFloatingPop(res.summonedUnitId, 'MURO');
-          } else if (tpl?.effect === 'E2') {
-            triggerFloatingPop(res.summonedUnitId, '¡CARGA!');
-          } else if (tpl?.effect === 'E3') {
-            triggerFloatingPop(res.summonedUnitId, '+1 CARTA');
-          } else if (tpl?.effect === 'E6') {
-            triggerFloatingPop(res.summonedUnitId, 'ESTERTOR');
-          } else if (tpl?.effect === 'E7') {
-            triggerFloatingPop(res.summonedUnitId, 'GRITO');
-            triggerFloatingPop('top_dt', '+2 ARM');
+
+        if (isSpellCard && tpl) {
+          const customAudio =
+            (tpl.audioId && photos[tpl.audioId]) || tpl.spellEffect?.audioPath;
+          if (customAudio) {
+            soundFx.playCustomAudio(customAudio, soundEnabled);
+          } else {
+            soundFx.spellCast(soundEnabled);
+          }
+          showSpeech('ai', `¡${tpl.name}!`);
+          const eff = tpl.spellEffect;
+          if (eff?.kind === 'heal_gol') {
+            triggerFloatingPop('top_dt', `+${eff.value} GOL`);
+          } else if (eff?.kind === 'gain_armor') {
+            triggerFloatingPop('top_dt', `+${eff.value} ARM`);
+          } else if (eff?.kind === 'buff_all_allies') {
+            for (const ally of match.ai.pitch) {
+              spawnPitchBurst('grito', ally.instanceId);
+              triggerFloatingPop(ally.instanceId, `+${eff.value} ATQ`);
+            }
+          } else if (eff?.kind === 'damage_rival_dt' || eff?.kind === 'drain_gol') {
+            soundFx.gol(soundEnabled);
+            setGoalFlashSide('player');
+            spawnPitchBurst('gol', 'bottom_dt', 'top_dt');
+            triggerFloatingPop('bottom_dt', `-${eff.value} ¡GOL!`);
+            if (eff.value >= 5) {
+              triggerBoardImpact();
+              showCinematicBanner(
+                buildBigGoalBanner(++cinematicIdRef.current, eff.value, tpl.name),
+              );
+            }
+            window.setTimeout(() => setGoalFlashSide(null), 900);
+          } else if (eff?.kind === 'damage_all_units' || eff?.kind === 'damage_all_enemies') {
+            const targets =
+              eff.kind === 'damage_all_units'
+                ? [...match.player.pitch, ...match.ai.pitch]
+                : match.player.pitch;
+            for (const u of targets) {
+              spawnPitchBurst('tackle', u.instanceId);
+              triggerFloatingPop(u.instanceId, `-${eff.value}`);
+            }
+            if (targets.length > 0) triggerBoardImpact();
+          }
+          if (afterPitchCount < prevPitchCount) {
+            emitKoAndEstertorEffects(match, res.state);
+          }
+          if (res.summonedUnitId) {
+            setLastSummonedId(res.summonedUnitId);
+            window.setTimeout(() => setLastSummonedId(null), 700);
+            triggerSummonParticles(res.summonedUnitId, tpl.rarity, tpl.effect);
+          }
+        } else {
+          const isHighRarity =
+            tpl?.rarity === 'epica' || tpl?.rarity === 'legendaria';
+          soundFx.summon(soundEnabled, isHighRarity, tpl?.effect);
+          if (tpl?.rarity === 'legendaria') {
+            showCinematicBanner(
+              buildLegendariaBanner(++cinematicIdRef.current, tpl),
+            );
+          }
+          if (res.summonedUnitId) {
+            setLastSummonedId(res.summonedUnitId);
+            window.setTimeout(() => setLastSummonedId(null), 700);
+            triggerSummonParticles(res.summonedUnitId, tpl?.rarity, tpl?.effect);
+            if (tpl?.effect === 'E1') {
+              triggerFloatingPop(res.summonedUnitId, 'MURO');
+            } else if (tpl?.effect === 'E2') {
+              triggerFloatingPop(res.summonedUnitId, '¡CARGA!');
+            } else if (tpl?.effect === 'E3') {
+              triggerFloatingPop(res.summonedUnitId, '+1 CARTA');
+            } else if (tpl?.effect === 'E6') {
+              triggerFloatingPop(res.summonedUnitId, 'ESTERTOR');
+            } else if (tpl?.effect === 'E7') {
+              triggerFloatingPop(res.summonedUnitId, 'GRITO');
+              triggerFloatingPop('top_dt', '+2 ARM');
+            }
           }
         }
       } else if (nextAction.type === 'coach_armor') {
-        setRivalReveal({
-          kind: 'coach',
-          coach: match.ai.coach,
-          actionLabel: '+1 Armadura (1 Aura)',
-          actionDetail: 'El DT rival suma +1 de Armadura acumulable.',
-        });
-        window.setTimeout(() => setRivalReveal(null), 1150);
+        showCardReveal(
+          {
+            kind: 'coach',
+            coach: match.ai.coach,
+            coachPhoto: topCoachPhoto,
+            actionLabel: '+1 Armadura (1 Aura)',
+            actionDetail: 'El DT rival suma +1 de Armadura acumulable.',
+            actorLabel: 'Orden del DT Rival',
+            theme: topTheme,
+          },
+          1350,
+        );
         soundFx.coachPower(soundEnabled);
         triggerFloatingPop('top_dt', '+1 ARM');
         showSpeech('ai', '+1 Armadura');
@@ -422,18 +1334,25 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
         const targetPopKey =
           nextAction.targetId === 'rival_dt' ? 'bottom_dt' : nextAction.targetId;
         setImpactTargetId(targetPopKey);
-        setRivalReveal({
-          kind: 'coach',
-          coach: match.ai.coach,
-          actionLabel: 'Ataque del DT (1 Aura)',
-          actionDetail: nextAction.description,
-        });
-        window.setTimeout(() => setRivalReveal(null), 1150);
+        showCardReveal(
+          {
+            kind: 'coach',
+            coach: match.ai.coach,
+            coachPhoto: topCoachPhoto,
+            actionLabel: 'Ataque del DT (1 Aura)',
+            actionDetail: nextAction.description,
+            actorLabel: 'Orden del DT Rival',
+            theme: topTheme,
+          },
+          1350,
+        );
         showSpeech('ai', '¡Ataque directo!');
 
         if (nextAction.targetId === 'rival_dt') {
           soundFx.gol(soundEnabled);
           setGoalFlashSide('player');
+          setFlashEventId((n) => n + 1);
+          spawnPitchBurst('gol', 'bottom_dt', 'top_dt');
           window.setTimeout(() => setGoalFlashSide(null), 900);
           triggerFloatingPop('bottom_dt', '-1 GOL');
           if (res.state.winner) {
@@ -441,9 +1360,10 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
           }
         } else {
           soundFx.attack(soundEnabled);
+          spawnPitchBurst('tackle', targetPopKey, 'top_dt');
           triggerFloatingPop(targetPopKey, '-1');
           if (afterPitchCount < prevPitchCount) {
-            window.setTimeout(() => soundFx.unitDestroyed(soundEnabled), 160);
+            emitKoAndEstertorEffects(match, res.state);
           }
         }
 
@@ -455,19 +1375,32 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
         const targetPopKey =
           nextAction.targetId === 'rival_dt' ? 'bottom_dt' : nextAction.targetId;
         setImpactTargetId(targetPopKey);
+        triggerPhysicalLunge(nextAction.attackerInstanceId, targetPopKey);
 
         if (nextAction.targetId === 'rival_dt') {
+          const aiUnit = match.ai.pitch.find(
+            (u) => u.instanceId === nextAction.attackerInstanceId,
+          );
           soundFx.gol(soundEnabled);
           setGoalFlashSide('player');
+          triggerBoardImpact();
+          setFlashEventId((n) => n + 1);
+          spawnPitchBurst('gol', 'bottom_dt', nextAction.attackerInstanceId);
           window.setTimeout(() => setGoalFlashSide(null), 900);
           triggerFloatingPop('bottom_dt', `-${res.damageDealt ?? 0} GOL`);
           if ((res.damageDealt ?? 0) >= 4 || Boolean(res.state.winner)) {
             setGoalShotEvent({ id: ++goalEventIdRef.current, side: 'player' });
           }
-          if ((res.damageDealt ?? 0) >= 4) {
-            const aiUnit = match.ai.pitch.find(
-              (u) => u.instanceId === nextAction.attackerInstanceId,
+          if ((res.damageDealt ?? 0) >= 5) {
+            showCinematicBanner(
+              buildBigGoalBanner(
+                ++cinematicIdRef.current,
+                res.damageDealt ?? 5,
+                aiUnit?.name ?? match.ai.coach.name,
+              ),
             );
+          }
+          if ((res.damageDealt ?? 0) >= 4) {
             triggerAbueloLiveComment(
               'ai_big_goal',
               res.damageDealt ?? 4,
@@ -475,10 +1408,14 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
             );
           }
         } else {
-          soundFx.attack(soundEnabled);
+          soundFx.attack(soundEnabled, (res.damageDealt ?? 0) >= 3 ? 1.5 : 1);
+          spawnPitchBurst('tackle', targetPopKey, nextAction.attackerInstanceId);
+          if ((res.damageDealt ?? 0) >= 3 || afterPitchCount < prevPitchCount) {
+            triggerBoardImpact();
+          }
           triggerFloatingPop(targetPopKey, `-${res.damageDealt ?? 0}`);
           if (afterPitchCount < prevPitchCount) {
-            window.setTimeout(() => soundFx.unitDestroyed(soundEnabled), 160);
+            emitKoAndEstertorEffects(match, res.state);
           }
         }
 
@@ -488,7 +1425,7 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
         }, 500);
       } else if (nextAction.type === 'end_turn') {
         setRivalSpotlight(null);
-        setRivalReveal(null);
+        setCardReveal(null);
       }
 
       setMatch(res.state);
@@ -505,8 +1442,10 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
     }, 2400);
   };
 
-  // Dynamic Perspective: in Local 1v1 PvP, active player is always at the bottom
-  const bottomSide: 'player' | 'ai' = match.isLocalPvp ? match.activeSide : 'player';
+  // Dynamic Perspective: in Local 1v1 PvP active player is bottom; in Online local user side is always bottom
+  const bottomSide: 'player' | 'ai' = match.isLocalPvp
+    ? match.activeSide
+    : (match.onlineLocalSide ?? 'player');
   const topSide: 'player' | 'ai' = bottomSide === 'player' ? 'ai' : 'player';
   const bottomParticipant = match[bottomSide];
   const topParticipant = match[topSide];
@@ -529,17 +1468,38 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
   const bottomSeason = catalog.seasons.find((s) => s.id === bottomParticipant.seasonId);
   const topSeason = catalog.seasons.find((s) => s.id === topParticipant.seasonId);
 
+  const onlineReadyToAct =
+    !match.isOnline ||
+    (onlineRoom?.status === 'playing' &&
+      !onlineRoom.pendingTurnDraw &&
+      !submittingOnlineMove &&
+      onlineRoom.matchId === onlinePriv?.matchId);
+
   const isHumanControlledTurn =
-    introStage === 'live' &&
+    (match.isOnline ? onlineRoom?.status === 'playing' : introStage === 'live') &&
     !match.winner &&
-    !paused &&
+    (!paused || Boolean(match.isOnline)) &&
     !handoffSide &&
-    (match.isLocalPvp ? true : match.activeSide === 'player');
+    onlineReadyToAct &&
+    (match.isLocalPvp ? true : match.activeSide === (match.onlineLocalSide ?? 'player'));
+
+  const canClaimOnlineAbandon = Boolean(
+    match.isOnline &&
+      onlineRoom &&
+      onlinePriv &&
+      canClaimOpponentAbandonment({
+        room: onlineRoom,
+        mySide: onlinePriv.side,
+        nowMs: clockTick,
+      }),
+  );
 
   const validAttackTargets =
-    (selectedAttackerId || match.phase === 'targeting_coach_attack') && isHumanControlledTurn
-      ? getValidAttackTargets(topParticipant)
-      : [];
+    isHumanControlledTurn && match.phase === 'targeting_spell_enemy'
+      ? topParticipant.pitch.map((u) => u.instanceId)
+      : (selectedAttackerId || match.phase === 'targeting_coach_attack') && isHumanControlledTurn
+        ? getValidAttackTargets(topParticipant)
+        : [];
 
   const getPlayerPhoto = (templateId: string, photoId?: string, clubId?: string) =>
     resolvePlayerPortrait(
@@ -585,6 +1545,55 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
     getClubAssets(match.ai.clubId).defaultCoachPortrait,
   );
 
+  const commitOnlineMove = (
+    nextState: MatchState,
+    eventMeta: Omit<OnlineRoomEvent, 'seq' | 'bySide'>,
+  ) => {
+    setMatch(nextState);
+    if (!match.isOnline || !onlineSession || !onlineRoom) return;
+    setSubmittingOnlineMove(true);
+    commitOnlineMatchAction({
+      code: onlineSession.roomCode,
+      uid: onlineSession.uid,
+      expectedSeq: onlineRoom.seq,
+      nextMatch: nextState,
+      eventMeta,
+    })
+      .then((ok) => {
+        if (!ok) {
+          showToast('Sincronizando jugada con la sala...');
+        }
+      })
+      .catch((err) => {
+        showToast(err instanceof Error ? err.message : 'Error sincronizando jugada.');
+      })
+      .finally(() => {
+        setSubmittingOnlineMove(false);
+      });
+  };
+
+  const handleConfirmOnlineMulligan = async () => {
+    if (!onlineSession || !onlineRoom) return;
+    setSubmittingOnlineMove(true);
+    if (mulliganSelected.length > 0) {
+      soundFx.mulliganSwap(soundEnabled);
+    } else {
+      soundFx.cardDraw(soundEnabled);
+    }
+    try {
+      await submitOnlineMulligan({
+        code: onlineSession.roomCode,
+        uid: onlineSession.uid,
+        replaceIndices: mulliganSelected,
+      });
+      setMulliganSelected([]);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Error confirmando mano inicial.');
+    } finally {
+      setSubmittingOnlineMove(false);
+    }
+  };
+
   const handleConfirmMulliganP1 = () => {
     const updated = replaceOpeningHandCards(match, 'player', mulliganSelected);
     if (mulliganSelected.length > 0) {
@@ -600,7 +1609,7 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
     } else {
       setIntroStage('live');
       setTurnBanner('player');
-      soundFx.turnStartPlayer(soundEnabled);
+      soundFx.kickoff(soundEnabled);
       showSpeech('player', '¡Vamos a la cancha!');
       window.setTimeout(() => setTurnBanner(null), 1150);
     }
@@ -618,7 +1627,7 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
     setIntroStage('handoff_start');
   };
 
-  const handlePlayHandCard = (handIndex: number) => {
+  const handlePlayHandCard = (handIndex: number, directTargetId?: string) => {
     if (!isHumanControlledTurn) {
       return;
     }
@@ -627,9 +1636,15 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
     setAttackLine(null);
 
     const card = bottomParticipant.hand[handIndex];
-    const tpl = catalog.players.find((p) => p.id === card?.templateId);
+    const tpl = card ? findAnyPlayableCard(catalog, card.templateId) : undefined;
 
-    const res = playCardFromHand(match, catalog, bottomSide, handIndex);
+    const res = playCardFromHand(
+      match,
+      catalog,
+      bottomSide,
+      handIndex,
+      directTargetId,
+    );
     if (res.error) {
       showToast(res.error);
       return;
@@ -639,22 +1654,234 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
       showToast(
         res.needsTarget === 'E4'
           ? 'Elegí un futbolista aliado en cancha para darle +1 Ataque.'
-          : 'Elegí un futbolista aliado en cancha para darle +1 Defensa.',
+          : res.needsTarget === 'E5'
+            ? 'Elegí un futbolista aliado en cancha para darle +1 Defensa.'
+            : res.needsTarget === 'SPELL_ALLY'
+              ? `Elegí un futbolista aliado en cancha para lanzar ${tpl?.name ?? 'el hechizo'}.`
+              : `Elegí un futbolista rival en cancha para lanzar ${tpl?.name ?? 'el hechizo'}.`,
       );
       return;
     }
 
+    if (tpl?.cardKind === 'hechizo') {
+      showCardReveal(
+        {
+          kind: 'player',
+          template: tpl,
+          actorLabel: `Hechizo de ${bottomParticipant.name}`,
+          isSpell: true,
+          club: resolveCardClub(catalog, tpl) ?? bottomClub,
+        },
+        1550,
+      );
+      const customAudio =
+        (tpl.audioId && photos[tpl.audioId]) || tpl.spellEffect?.audioPath;
+      if (customAudio) {
+        soundFx.playCustomAudio(customAudio, soundEnabled);
+      } else {
+        soundFx.spellCast(soundEnabled);
+      }
+      showSpeech(bottomSide, `¡${tpl.name}!`);
+      const eff = tpl.spellEffect;
+      if (directTargetId && eff?.requiresTarget === 'ally') {
+        const atkBoost = eff.value ?? 1;
+        const defBoost = eff.secondaryValue ?? 0;
+        triggerFloatingPop(
+          directTargetId,
+          defBoost > 0
+            ? `+${atkBoost} ATQ / +${defBoost} DEF`
+            : `+${atkBoost} ATQ`,
+        );
+        spawnPitchBurst('grito', directTargetId);
+      } else if (directTargetId && eff?.requiresTarget === 'enemy') {
+        const prevCount = match.player.pitch.length + match.ai.pitch.length;
+        const afterCount = res.state.player.pitch.length + res.state.ai.pitch.length;
+        spawnPitchBurst(
+          eff.kind === 'bounce_enemy_unit' || eff.kind === 'silence_enemy_unit'
+            ? 'grito'
+            : 'tackle',
+          directTargetId,
+        );
+        if (eff.kind === 'bounce_enemy_unit') {
+          triggerFloatingPop(directTargetId, '¡AL BANCO!');
+        } else if (eff.kind === 'silence_enemy_unit') {
+          triggerFloatingPop(directTargetId, '¡ANULADO!');
+        } else if (eff.kind === 'debuff_enemy_attack') {
+          triggerFloatingPop(directTargetId, `-${eff.value ?? 2} ATQ`);
+        } else {
+          triggerFloatingPop(directTargetId, `-${eff.value ?? 1}`);
+        }
+        if (afterCount < prevCount && eff.kind !== 'bounce_enemy_unit') {
+          emitKoAndEstertorEffects(match, res.state);
+        }
+      } else if (eff?.kind === 'heal_gol') {
+        const drawExtra = Math.max(0, Math.floor(eff.secondaryValue ?? 0));
+        triggerFloatingPop(
+          'bottom_dt',
+          drawExtra > 0
+            ? `+${eff.value} GOL · +${drawExtra} CARTA${drawExtra === 1 ? '' : 'S'}`
+            : `+${eff.value} GOL`,
+        );
+      } else if (eff?.kind === 'gain_armor') {
+        const drawExtra = Math.max(0, Math.floor(eff.secondaryValue ?? 0));
+        triggerFloatingPop(
+          'bottom_dt',
+          drawExtra > 0
+            ? `+${eff.value} ARM · +${drawExtra} CARTA${drawExtra === 1 ? '' : 'S'}`
+            : `+${eff.value} ARM`,
+        );
+      } else if (eff?.kind === 'buff_all_allies') {
+        const atkBoost = eff.value;
+        const defBoost = eff.secondaryValue ?? 0;
+        const popLabel =
+          defBoost > 0 ? `+${atkBoost} ATQ / +${defBoost} DEF` : `+${atkBoost} ATQ`;
+        if (bottomParticipant.pitch.length > 0) {
+          for (const ally of bottomParticipant.pitch) {
+            spawnPitchBurst('grito', ally.instanceId);
+            triggerFloatingPop(ally.instanceId, popLabel);
+          }
+        } else {
+          spawnPitchBurst('grito', 'bottom_dt');
+        }
+      } else if (eff?.kind === 'damage_rival_dt') {
+        soundFx.gol(soundEnabled);
+        setGoalFlashSide('ai');
+        spawnPitchBurst('gol', 'top_dt', 'bottom_dt');
+        triggerFloatingPop('top_dt', `-${eff.value} ¡GOL!`);
+        if (eff.value >= 5) {
+          triggerBoardImpact();
+          showCinematicBanner(
+            buildBigGoalBanner(++cinematicIdRef.current, eff.value, tpl.name),
+          );
+        }
+        window.setTimeout(() => setGoalFlashSide(null), 900);
+      } else if (eff?.kind === 'damage_all_units') {
+        const allPitchUnits = [...match.player.pitch, ...match.ai.pitch];
+        for (const u of allPitchUnits) {
+          spawnPitchBurst('tackle', u.instanceId);
+          triggerFloatingPop(u.instanceId, `-${eff.value}`);
+        }
+        if (allPitchUnits.length > 0) {
+          triggerBoardImpact();
+        }
+        const prevCount = match.player.pitch.length + match.ai.pitch.length;
+        const afterCount = res.state.player.pitch.length + res.state.ai.pitch.length;
+        if (afterCount < prevCount) {
+          emitKoAndEstertorEffects(match, res.state);
+        }
+      } else if (eff?.kind === 'damage_all_enemies') {
+        for (const u of topParticipant.pitch) {
+          spawnPitchBurst('tackle', u.instanceId);
+          triggerFloatingPop(u.instanceId, `-${eff.value}`);
+        }
+        if (topParticipant.pitch.length > 0) {
+          triggerBoardImpact();
+        }
+        if ((eff.secondaryValue ?? 0) > 0) {
+          triggerFloatingPop('bottom_dt', `+${eff.secondaryValue} GOL`);
+        }
+        if (
+          res.state.ai.pitch.length < match.ai.pitch.length ||
+          res.state.player.pitch.length < match.player.pitch.length
+        ) {
+          emitKoAndEstertorEffects(match, res.state);
+        }
+      } else if (eff?.kind === 'destroy_high_attack_units') {
+        const threshold = Math.max(1, Math.floor(eff.value));
+        const doomed = [...match.player.pitch, ...match.ai.pitch].filter(
+          (u) => getEffectiveAttack(u) >= threshold,
+        );
+        for (const u of doomed) {
+          spawnPitchBurst('tackle', u.instanceId);
+          triggerFloatingPop(u.instanceId, '¡EXPULSADO!');
+        }
+        if (doomed.length > 0) {
+          triggerBoardImpact();
+          emitKoAndEstertorEffects(match, res.state);
+        }
+      } else if (eff?.kind === 'destroy_high_attack_enemy') {
+        const threshold = Math.max(1, Math.floor(eff.value));
+        const targets = topParticipant.pitch.filter(
+          (u) => getEffectiveAttack(u) >= threshold,
+        );
+        if (targets.length > 0) {
+          const strongest = [...targets].sort(
+            (a, b) => getEffectiveAttack(b) - getEffectiveAttack(a),
+          )[0];
+          spawnPitchBurst('tackle', strongest.instanceId);
+          triggerFloatingPop(strongest.instanceId, '¡EXPULSADO!');
+          triggerBoardImpact();
+          emitKoAndEstertorEffects(match, res.state);
+        }
+      } else if (eff?.kind === 'drain_gol') {
+        if (!customAudio) {
+          soundFx.gol(soundEnabled);
+        }
+        setGoalFlashSide('ai');
+        spawnPitchBurst('gol', 'top_dt', 'bottom_dt');
+        triggerFloatingPop('top_dt', `-${eff.value} ¡GOL!`);
+        if (eff.value >= 5) {
+          triggerBoardImpact();
+          showCinematicBanner(
+            buildBigGoalBanner(++cinematicIdRef.current, eff.value, tpl.name),
+          );
+        }
+        if ((eff.secondaryValue ?? 0) > 0) {
+          triggerFloatingPop('bottom_dt', `+${eff.secondaryValue} GOL`);
+        }
+        window.setTimeout(() => setGoalFlashSide(null), 900);
+      } else if (eff?.kind === 'grant_aura_coin') {
+        spawnPitchBurst('grito', 'bottom_dt');
+        triggerFloatingPop('bottom_dt', eff.value > 1 ? `+${eff.value} MONEDAS` : '+1 MONEDA');
+      } else if (eff?.kind === 'gain_temp_aura') {
+        spawnPitchBurst('grito', 'bottom_dt');
+        triggerFloatingPop('bottom_dt', `+${eff.value} AURA`);
+      } else if (eff?.kind === 'draw_cards') {
+        triggerFloatingPop('bottom_dt', `+${eff.value} CARTA${eff.value === 1 ? '' : 'S'}`);
+      } else if (eff?.kind === 'summon_juvenil') {
+        spawnPitchBurst('grito', 'bottom_dt');
+        triggerFloatingPop('bottom_dt', `+JUVENIL ${eff.value}/${eff.secondaryValue ?? eff.value}`);
+      }
+      if (res.summonedUnitId) {
+        setLastSummonedId(res.summonedUnitId);
+        window.setTimeout(() => setLastSummonedId(null), 700);
+        triggerSummonParticles(res.summonedUnitId, tpl.rarity, tpl.effect);
+      }
+      commitOnlineMove(res.state, {
+        kind: 'spell',
+        templateId: tpl.id,
+        attackerId: '',
+        targetId: directTargetId ?? res.summonedUnitId ?? '',
+        damage:
+          eff?.kind === 'damage_rival_dt' || eff?.kind === 'drain_gol'
+            ? eff.value
+            : 0,
+        summary: `${bottomParticipant.name} lanzó ${tpl.name}`,
+      });
+      return;
+    }
+
     const isHighRarity = tpl?.rarity === 'epica' || tpl?.rarity === 'legendaria';
-    soundFx.summon(soundEnabled, isHighRarity);
-    if (tpl && tpl.effect !== 'E0') {
-      window.setTimeout(() => soundFx.effectTrigger(soundEnabled), 180);
+    soundFx.summon(soundEnabled, isHighRarity, tpl?.effect);
+    if (tpl?.audioId && photos[tpl.audioId]) {
+      soundFx.playCustomAudio(photos[tpl.audioId], soundEnabled);
+    }
+    if (tpl?.rarity === 'legendaria') {
+      showCinematicBanner(
+        buildLegendariaBanner(++cinematicIdRef.current, tpl),
+      );
     }
     if (isHighRarity && tpl) {
       showSpeech(bottomSide, `¡Entra ${tpl.name}!`);
     }
+    if (directTargetId && (tpl?.effect === 'E4' || tpl?.effect === 'E5')) {
+      triggerFloatingPop(directTargetId, tpl.effect === 'E4' ? '+1 ATQ' : '+1 DEF');
+      spawnPitchBurst('grito', directTargetId);
+    }
     if (res.summonedUnitId) {
       setLastSummonedId(res.summonedUnitId);
       window.setTimeout(() => setLastSummonedId(null), 700);
+      triggerSummonParticles(res.summonedUnitId, tpl?.rarity, tpl?.effect);
       if (tpl?.effect === 'E1') {
         triggerFloatingPop(res.summonedUnitId, 'MURO');
       } else if (tpl?.effect === 'E2') {
@@ -671,7 +1898,14 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
     if (match.isTutorial) {
       setTutorialStep((prev) => resolveNextTutorialStep(prev, 'summon', res.state));
     }
-    setMatch(res.state);
+    commitOnlineMove(res.state, {
+      kind: 'summon',
+      templateId: tpl?.id ?? '',
+      attackerId: '',
+      targetId: res.summonedUnitId ?? '',
+      damage: 0,
+      summary: `${bottomParticipant.name} convocó a ${tpl?.name ?? 'un jugador'}`,
+    });
   };
 
   const startAttackerTargeting = (
@@ -708,12 +1942,20 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
       return;
     }
 
-    // 1. Targeting for Grito E4 / E5
+    // 1. Targeting for Grito E4 / E5 or Ally Spell
     if (
-      (match.phase === 'targeting_ally_atk' || match.phase === 'targeting_ally_def') &&
+      (match.phase === 'targeting_ally_atk' ||
+        match.phase === 'targeting_ally_def' ||
+        match.phase === 'targeting_spell_ally') &&
       match.pendingCardTarget
     ) {
       const targetEffect = match.pendingCardTarget.effect;
+      const pendingHandCard = bottomParticipant.hand[match.pendingCardTarget.handIndex];
+      const pendingTpl = pendingHandCard
+        ? findAnyPlayableCard(catalog, pendingHandCard.templateId)
+        : undefined;
+      const isHighRarity =
+        pendingTpl?.rarity === 'epica' || pendingTpl?.rarity === 'legendaria';
       const res = playCardFromHand(
         match,
         catalog,
@@ -725,26 +1967,67 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
         showToast(res.error);
         return;
       }
-      soundFx.summon(soundEnabled);
-      soundFx.effectTrigger(soundEnabled);
+      if (targetEffect === 'SPELL_ALLY') {
+        const customAudio =
+          (pendingTpl?.audioId && photos[pendingTpl.audioId]) ||
+          pendingTpl?.spellEffect?.audioPath;
+        if (customAudio) {
+          soundFx.playCustomAudio(customAudio, soundEnabled);
+        } else {
+          soundFx.spellCast(soundEnabled);
+        }
+        const atkBoost = pendingTpl?.spellEffect?.value ?? 1;
+        const defBoost = pendingTpl?.spellEffect?.secondaryValue ?? 0;
+        triggerFloatingPop(
+          unitInstanceId,
+          defBoost > 0
+            ? `+${atkBoost} ATQ / +${defBoost} DEF`
+            : `+${atkBoost} ATQ`,
+        );
+        spawnPitchBurst('grito', unitInstanceId);
+        if (res.summonedUnitId) {
+          setLastSummonedId(res.summonedUnitId);
+          window.setTimeout(() => setLastSummonedId(null), 700);
+          triggerSummonParticles(res.summonedUnitId, pendingTpl?.rarity, pendingTpl?.effect);
+        }
+        commitOnlineMove(res.state, {
+          kind: 'spell',
+          templateId: pendingTpl?.id ?? '',
+          attackerId: '',
+          targetId: unitInstanceId,
+          damage: 0,
+          summary: `${bottomParticipant.name} lanzó ${pendingTpl?.name ?? 'hechizo'}`,
+        });
+        return;
+      }
+
+      soundFx.summon(
+        soundEnabled,
+        isHighRarity,
+        targetEffect === 'E4' || targetEffect === 'E5' ? targetEffect : undefined,
+      );
       triggerFloatingPop(unitInstanceId, targetEffect === 'E4' ? '+1 ATQ' : '+1 DEF');
+      spawnPitchBurst('grito', unitInstanceId);
       if (res.summonedUnitId) {
         setLastSummonedId(res.summonedUnitId);
         window.setTimeout(() => setLastSummonedId(null), 700);
+        triggerSummonParticles(res.summonedUnitId, pendingTpl?.rarity);
       }
       if (match.isTutorial) {
         setTutorialStep((prev) => resolveNextTutorialStep(prev, 'summon', res.state));
       }
-      setMatch(res.state);
+      commitOnlineMove(res.state, {
+        kind: 'summon',
+        templateId: pendingTpl?.id ?? '',
+        attackerId: '',
+        targetId: res.summonedUnitId ?? unitInstanceId,
+        damage: 0,
+        summary: `${bottomParticipant.name} convocó a ${pendingTpl?.name ?? 'un jugador'}`,
+      });
       return;
     }
 
     // 2. Selecting / toggling attacker
-    if (justSelectedViaPointerDownRef.current === unitInstanceId) {
-      justSelectedViaPointerDownRef.current = null;
-      return;
-    }
-
     if (selectedAttackerId === unitInstanceId) {
       setSelectedAttackerId(null);
       setAttackLine(null);
@@ -758,25 +2041,34 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
     }
   };
 
-  const handleAttackTarget = (targetId: string) => {
-    if (!selectedAttackerId || !isHumanControlledTurn) {
+  const handleAttackTarget = (targetId: string, attackerOverrideId?: string) => {
+    const attackerId = attackerOverrideId ?? selectedAttackerId;
+    if (!attackerId || !isHumanControlledTurn) {
       return;
     }
 
     const prevCount = match.player.pitch.length + match.ai.pitch.length;
-    const res = resolveAttack(match, bottomSide, selectedAttackerId, targetId);
+    const res = resolveAttack(match, bottomSide, attackerId, targetId);
     if (res.error) {
       showToast(res.error);
       return;
     }
     const afterCount = res.state.player.pitch.length + res.state.ai.pitch.length;
+    const targetKey = targetId === 'rival_dt' ? 'top_dt' : targetId;
 
-    setActiveAttackerId(selectedAttackerId);
-    setImpactTargetId(targetId === 'rival_dt' ? 'top_dt' : targetId);
+    setActiveAttackerId(attackerId);
+    setImpactTargetId(targetKey);
+    triggerPhysicalLunge(attackerId, targetKey);
 
     if (targetId === 'rival_dt') {
+      const atkUnit = bottomParticipant.pitch.find(
+        (u) => u.instanceId === attackerId,
+      );
       soundFx.gol(soundEnabled);
       setGoalFlashSide('ai');
+      triggerBoardImpact();
+      setFlashEventId((n) => n + 1);
+      spawnPitchBurst('gol', 'top_dt', attackerId);
       window.setTimeout(() => setGoalFlashSide(null), 900);
       triggerFloatingPop('top_dt', `-${res.damageDealt ?? 0} ¡GOL!`);
       // 3D Ball, Goal Net Shake, Camera Shake & Confetti ONLY on >=4 Gol OR lethal DT win!
@@ -784,10 +2076,16 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
         showSpeech(bottomSide, '¡GOOOOOLAZO!');
         setGoalShotEvent({ id: ++goalEventIdRef.current, side: 'ai' });
       }
-      if ((res.damageDealt ?? 0) >= 4) {
-        const atkUnit = bottomParticipant.pitch.find(
-          (u) => u.instanceId === selectedAttackerId,
+      if ((res.damageDealt ?? 0) >= 5) {
+        showCinematicBanner(
+          buildBigGoalBanner(
+            ++cinematicIdRef.current,
+            res.damageDealt ?? 5,
+            atkUnit?.name ?? bottomParticipant.coach.name,
+          ),
         );
+      }
+      if ((res.damageDealt ?? 0) >= 4) {
         triggerAbueloLiveComment(
           'player_big_goal',
           res.damageDealt ?? 4,
@@ -795,10 +2093,14 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
         );
       }
     } else {
-      soundFx.attack(soundEnabled);
+      soundFx.attack(soundEnabled, (res.damageDealt ?? 0) >= 3 ? 1.5 : 1);
+      spawnPitchBurst('tackle', targetKey, attackerId);
+      if ((res.damageDealt ?? 0) >= 3 || afterCount < prevCount) {
+        triggerBoardImpact();
+      }
       triggerFloatingPop(targetId, `-${res.damageDealt ?? 0}`);
       if (afterCount < prevCount) {
-        window.setTimeout(() => soundFx.unitDestroyed(soundEnabled), 150);
+        emitKoAndEstertorEffects(match, res.state);
       }
     }
 
@@ -807,7 +2109,17 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
       setImpactTargetId(null);
     }, 500);
 
-    setMatch(res.state);
+    commitOnlineMove(res.state, {
+      kind: 'attack',
+      templateId: '',
+      attackerId,
+      targetId,
+      damage: res.damageDealt ?? 0,
+      summary:
+        targetId === 'rival_dt'
+          ? `¡Gol de ${bottomParticipant.name} (-${res.damageDealt ?? 0})!`
+          : `Duelo en cancha (-${res.damageDealt ?? 0})`,
+    });
     setSelectedAttackerId(null);
     setAttackLine(null);
     if (match.isTutorial) {
@@ -815,6 +2127,23 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
         resolveNextTutorialStep(prev, 'attack', res.state, targetId),
       );
     }
+  };
+
+  latestInteractionRef.current = {
+    playHandCard: handlePlayHandCard,
+    attackWithUnit: (attackerId, targetId) => handleAttackTarget(targetId, attackerId),
+    cancelTargeting: () => {
+      setSelectedAttackerId(null);
+      setAttackLine(null);
+    },
+    showBlockedToast: () =>
+      showToast('Debés atacar primero a los futbolistas con Provocar en cancha.'),
+    bottomPitchIds: new Set(bottomParticipant.pitch.map((u) => u.instanceId)),
+    topPitchIds: new Set(topParticipant.pitch.map((u) => u.instanceId)),
+    possibleAttackTargets: isHumanControlledTurn
+      ? getValidAttackTargets(topParticipant)
+      : [],
+    selectedAttackerId,
   };
 
   const executeCoachAttackTarget = (targetId: string) => {
@@ -829,12 +2158,15 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
       return;
     }
     const afterCount = res.state.player.pitch.length + res.state.ai.pitch.length;
+    const targetKey = targetId === 'rival_dt' ? 'top_dt' : targetId;
 
-    setImpactTargetId(targetId === 'rival_dt' ? 'top_dt' : targetId);
+    setImpactTargetId(targetKey);
 
     if (targetId === 'rival_dt') {
       soundFx.gol(soundEnabled);
       setGoalFlashSide('ai');
+      setFlashEventId((n) => n + 1);
+      spawnPitchBurst('gol', 'top_dt', 'bottom_dt');
       window.setTimeout(() => setGoalFlashSide(null), 900);
       triggerFloatingPop('top_dt', '-1 ¡GOL!');
       showSpeech(bottomSide, '¡Gol del DT!');
@@ -843,10 +2175,11 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
       }
     } else {
       soundFx.attack(soundEnabled);
+      spawnPitchBurst('tackle', targetKey, 'bottom_dt');
       triggerFloatingPop(targetId, '-1');
       showSpeech(bottomSide, '¡Ataque del DT!');
       if (afterCount < prevCount) {
-        window.setTimeout(() => soundFx.unitDestroyed(soundEnabled), 150);
+        emitKoAndEstertorEffects(match, res.state);
       }
     }
 
@@ -857,7 +2190,14 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
     if (match.isTutorial) {
       setTutorialStep((prev) => resolveNextTutorialStep(prev, 'coach', res.state));
     }
-    setMatch(res.state);
+    commitOnlineMove(res.state, {
+      kind: 'coach_attack',
+      templateId: '',
+      attackerId: '',
+      targetId,
+      damage: 1,
+      summary: `DT ${bottomParticipant.coach.name} atacó (-1)`,
+    });
   };
 
   const handleCoachArmor = () => {
@@ -877,7 +2217,14 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
     if (match.isTutorial) {
       setTutorialStep((prev) => resolveNextTutorialStep(prev, 'coach', res.state));
     }
-    setMatch(res.state);
+    commitOnlineMove(res.state, {
+      kind: 'coach_armor',
+      templateId: '',
+      attackerId: '',
+      targetId: '',
+      damage: 0,
+      summary: `DT ${bottomParticipant.coach.name} sumó +1 Armadura`,
+    });
   };
 
   const handleCoachAttack = () => {
@@ -907,6 +2254,65 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
   const handleClickTopPitchUnit = (unitInstanceId: string) => {
     if (!isHumanControlledTurn) return;
 
+    if (match.phase === 'targeting_spell_enemy' && match.pendingCardTarget) {
+      const pendingHandCard = bottomParticipant.hand[match.pendingCardTarget.handIndex];
+      const pendingTpl = pendingHandCard
+        ? findAnyPlayableCard(catalog, pendingHandCard.templateId)
+        : undefined;
+      const prevCount = match.player.pitch.length + match.ai.pitch.length;
+      const res = playCardFromHand(
+        match,
+        catalog,
+        bottomSide,
+        match.pendingCardTarget.handIndex,
+        unitInstanceId,
+      );
+      if (res.error) {
+        showToast(res.error);
+        return;
+      }
+      const customAudio =
+        (pendingTpl?.audioId && photos[pendingTpl.audioId]) ||
+        pendingTpl?.spellEffect?.audioPath;
+      if (customAudio) {
+        soundFx.playCustomAudio(customAudio, soundEnabled);
+      } else {
+        soundFx.spellCast(soundEnabled);
+      }
+      const afterCount = res.state.player.pitch.length + res.state.ai.pitch.length;
+      const spellKind = pendingTpl?.spellEffect?.kind;
+      spawnPitchBurst(
+        spellKind === 'bounce_enemy_unit' || spellKind === 'silence_enemy_unit' ? 'grito' : 'tackle',
+        unitInstanceId,
+      );
+      if (spellKind === 'bounce_enemy_unit') {
+        triggerFloatingPop(unitInstanceId, '¡AL BANCO!');
+      } else if (spellKind === 'silence_enemy_unit') {
+        triggerFloatingPop(unitInstanceId, '¡ANULADO!');
+      } else if (spellKind === 'debuff_enemy_attack') {
+        triggerFloatingPop(unitInstanceId, `-${pendingTpl?.spellEffect?.value ?? 2} ATQ`);
+      } else {
+        triggerFloatingPop(unitInstanceId, `-${pendingTpl?.spellEffect?.value ?? 1}`);
+      }
+      if (afterCount < prevCount && spellKind !== 'bounce_enemy_unit') {
+        emitKoAndEstertorEffects(match, res.state);
+      }
+      if (res.summonedUnitId) {
+        setLastSummonedId(res.summonedUnitId);
+        window.setTimeout(() => setLastSummonedId(null), 700);
+        triggerSummonParticles(res.summonedUnitId, pendingTpl?.rarity, pendingTpl?.effect);
+      }
+      commitOnlineMove(res.state, {
+        kind: 'spell',
+        templateId: pendingTpl?.id ?? '',
+        attackerId: '',
+        targetId: unitInstanceId,
+        damage: spellKind === 'damage_enemy_unit' ? (pendingTpl?.spellEffect?.value ?? 1) : 0,
+        summary: `${bottomParticipant.name} lanzó ${pendingTpl?.name ?? 'hechizo'}`,
+      });
+      return;
+    }
+
     if (match.phase === 'targeting_coach_attack') {
       if (validAttackTargets.includes(unitInstanceId)) {
         executeCoachAttackTarget(unitInstanceId);
@@ -923,7 +2329,7 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
     }
   };
 
-  const handleEndTurn = () => {
+  const handleEndTurn = async () => {
     if (!isHumanControlledTurn) {
       return;
     }
@@ -931,6 +2337,26 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
     setSelectedAttackerId(null);
     setAttackLine(null);
     soundFx.turnEnd(soundEnabled);
+
+    if (match.isOnline && onlineSession && onlineRoom) {
+      setSubmittingOnlineMove(true);
+      try {
+        const ok = await submitOnlineEndTurn({
+          code: onlineSession.roomCode,
+          uid: onlineSession.uid,
+          expectedSeq: onlineRoom.seq,
+        });
+        if (!ok) {
+          showToast('No se pudo cerrar el turno, sincronizando...');
+        }
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Error cerrando turno.');
+      } finally {
+        setSubmittingOnlineMove(false);
+      }
+      return;
+    }
+
     const nextState = endTurn(match);
     setMatch(nextState);
     if (!nextState.winner) {
@@ -943,18 +2369,22 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
   };
 
   const isTargetingAlly =
-    match.phase === 'targeting_ally_atk' || match.phase === 'targeting_ally_def';
+    match.phase === 'targeting_ally_atk' ||
+    match.phase === 'targeting_ally_def' ||
+    match.phase === 'targeting_spell_ally';
 
+  const isTargetingSpellEnemy = match.phase === 'targeting_spell_enemy';
   const isTargetingEnemy = match.phase === 'targeting_coach_attack';
 
-  const isTargetingMode = isTargetingAlly || isTargetingEnemy;
+  const isTargetingMode = isTargetingAlly || isTargetingEnemy || isTargetingSpellEnemy;
 
   const hasPlayableHandCard =
     isHumanControlledTurn &&
-    bottomParticipant.pitch.length < MAX_PITCH_SIZE &&
     bottomParticipant.hand.some((c) => {
-      const tpl = catalog.players.find((p) => p.id === c.templateId);
-      return tpl ? tpl.aura <= bottomParticipant.aura : false;
+      const tpl = findAnyPlayableCard(catalog, c.templateId);
+      if (!tpl || tpl.aura > bottomParticipant.aura) return false;
+      const needsPitchSlot = tpl.cardKind !== 'hechizo' || isSummoningSpell(tpl);
+      return !needsPitchSlot || bottomParticipant.pitch.length < MAX_PITCH_SIZE;
     });
 
   const hasReadyAttacker =
@@ -1011,15 +2441,26 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
   const sampleGuideClub =
     catalog.clubs.find((c) => c.id === sampleGuideCard.clubId) ?? bottomClub;
 
+  const tensionLevel = computeMatchTensionLevel(match);
+
   return (
-    <div className="relative h-[100dvh] w-full overflow-hidden flex flex-col justify-between bg-[#07090c] select-none">
+    <div
+      className={`relative h-[100dvh] w-full overflow-hidden flex flex-col justify-between bg-[#07090c] select-none ${
+        boardImpactPulse ? 'anim-board-impact' : ''
+      }`}
+    >
       {/* 3D Stadium Arena (adapts to stadiumClubId: Coloso or Gigante de Arroyito) */}
       <ColosoStadiumBoard
         stadiumClubId={stadiumClubId}
         goalFlashSide={goalFlashSide}
         goalShotEvent={goalShotEvent}
+        tensionLevel={tensionLevel}
+        flashEventId={flashEventId}
         soundEnabled={soundEnabled}
       />
+
+      {/* Dynamic Pitch Impact Beams, Sparks, Ability Bursts & Clutch Edge Vignette */}
+      <PitchEffectsLayer bursts={particleBursts} tensionLevel={tensionLevel} />
 
       {/* Interactive Red Hearthstone Targeting Laser Arrow */}
       {selectedAttackerId && attackLine && (
@@ -1061,73 +2502,157 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
         </svg>
       )}
 
-      {/* Stage 0: Hearthstone-style "VS" Intro Screen */}
-      {introStage === 'vs' && (
-        <div className="fixed inset-0 z-50 bg-black/92 flex items-center justify-center px-6">
-          <div className="flex flex-col sm:flex-row items-center gap-8 sm:gap-12">
-            <div className="flex flex-col items-center text-center">
-              <div className={`w-28 h-32 rounded-[50%_50%_42%_42%] border-4 overflow-hidden shadow-2xl ${p1Theme.isCentral ? 'border-yellow-400' : 'border-amber-400'}`}>
-                <img
-                  src={p1CoachPhoto}
-                  alt={match.player.coach.name}
-                  decoding="async"
-                  referrerPolicy={isExternalHttpUrl(p1CoachPhoto) ? 'no-referrer' : undefined}
-                  onError={(e) => {
-                    const fallback = resolveCoachFallbackPortrait(
-                      match.player.coach.id,
-                      getClubAssets(match.player.clubId).defaultCoachPortrait,
-                    );
-                    if (e.currentTarget.src !== fallback) {
-                      e.currentTarget.src = fallback;
-                    }
-                  }}
-                  className="w-full h-full object-cover object-top"
-                />
-              </div>
-              <div className="mt-2 font-display text-xl font-black text-white">
-                {match.player.coach.name}
-              </div>
-              <div className="text-xs text-amber-300 uppercase tracking-wider">
-                {match.player.name}
-              </div>
-            </div>
-
-            <div className={`font-display text-5xl sm:text-6xl font-black italic ${stadiumTheme.accentText}`}>
-              VS
-            </div>
-
-            <div className="flex flex-col items-center text-center">
-              <div className={`w-28 h-32 rounded-[50%_50%_42%_42%] border-4 overflow-hidden shadow-2xl ${p2Theme.isCentral ? 'border-blue-500' : 'border-red-500'}`}>
-                <img
-                  src={p2CoachPhoto}
-                  alt={match.ai.coach.name}
-                  decoding="async"
-                  referrerPolicy={isExternalHttpUrl(p2CoachPhoto) ? 'no-referrer' : undefined}
-                  onError={(e) => {
-                    const fallback = resolveCoachFallbackPortrait(
-                      match.ai.coach.id,
-                      getClubAssets(match.ai.clubId).defaultCoachPortrait,
-                    );
-                    if (e.currentTarget.src !== fallback) {
-                      e.currentTarget.src = fallback;
-                    }
-                  }}
-                  className="w-full h-full object-cover object-top"
-                />
-              </div>
-              <div className="mt-2 font-display text-xl font-black text-white">
-                {match.ai.coach.name}
-              </div>
-              <div className="text-xs text-zinc-300 uppercase tracking-wider">
-                {match.ai.name}
-              </div>
-            </div>
-          </div>
-        </div>
+      {/* Stage 0: Broadcast "VS" Intro Screen */}
+      {(introStage === 'vs' || showOnlineVsIntro) && (
+        <MatchVersusOverlay
+          p1Name={match.player.name}
+          p1Coach={match.player.coach}
+          p1Club={p1Club}
+          p1Theme={p1Theme}
+          p1CoachPhoto={p1CoachPhoto}
+          p2Name={match.ai.name}
+          p2Coach={match.ai.coach}
+          p2Club={p2Club}
+          p2Theme={p2Theme}
+          p2CoachPhoto={p2CoachPhoto}
+          stadiumClub={stadiumClub}
+          modeLabel={
+            match.isOnline
+              ? `Duelo Online · ${match.onlineRoomCode}`
+              : match.mode === 'historia'
+                ? 'Modo Historia'
+                : match.mode === 'torre'
+                  ? 'La Torre Histórica'
+                  : match.mode === 'draft'
+                    ? 'Draft 1 vs 1'
+                    : match.isLocalPvp
+                      ? 'Duelo Local 1 vs 1'
+                      : 'Partido Amistoso'
+          }
+          onSkip={() => {
+            if (showOnlineVsIntro) setShowOnlineVsIntro(false);
+            if (introStage === 'vs') setIntroStage('mulligan_p1');
+          }}
+        />
       )}
 
+      {/* Broadcast Cinematics & Card/Spell Reveals (Desktop + Mobile) */}
+      <MatchCinematicBannerOverlay banner={cinematicBanner} />
+      <MatchCardRevealOverlay
+        reveal={cardReveal}
+        catalog={catalog}
+        photos={photos}
+        fallbackClub={topClub}
+      />
+
+      {/* Online Match Independent Mulligan / Waiting Overlay */}
+      {match.isOnline && onlineRoom && onlineRoom.status === 'mulligan' && (() => {
+        const myMulliganDone =
+          bottomSide === 'player'
+            ? onlineRoom.hostMulliganDone
+            : onlineRoom.guestMulliganDone;
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Mano inicial Online"
+            data-testid="online-mulligan-modal"
+            className="fixed inset-0 z-50 bg-black/92 flex flex-col items-center justify-center px-3 sm:px-4 py-4 overflow-y-auto"
+          >
+            {myMulliganDone ? (
+              <div className="obsidian-panel max-w-md w-full rounded-2xl p-6 sm:p-8 text-center space-y-4 border-2 border-emerald-400/60">
+                <div className="text-xs font-bold uppercase tracking-widest text-emerald-300">
+                  Sala Online · {onlineRoom.code}
+                </div>
+                <h2 className="font-display text-2xl sm:text-3xl font-black text-white uppercase">
+                  ¡Mano Confirmada!
+                </h2>
+                <p className="text-sm text-zinc-300">
+                  Esperando a que <strong className="text-amber-300">{topParticipant.name}</strong> elija sus cartas iniciales...
+                </p>
+                {canClaimOnlineAbandon && onlineSession && (
+                  <button
+                    type="button"
+                    onClick={() => claimOnlineAbandonmentVictory(onlineSession.roomCode, onlineSession.uid)}
+                    className="w-full py-2.5 rounded-xl bg-amber-500 text-stone-950 font-display text-sm font-black uppercase cursor-pointer"
+                  >
+                    Rival desconectado · Reclamar Victoria
+                  </button>
+                )}
+              </div>
+            ) : (
+              <>
+                <div className="text-center mb-3 sm:mb-5">
+                  <div className="inline-block px-3 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400 text-emerald-300 text-xs font-bold uppercase tracking-wider mb-1">
+                    Sala Online {onlineRoom.code} · {bottomParticipant.name} vs {topParticipant.name}
+                  </div>
+                  <h2 className="font-display text-2xl sm:text-4xl font-black text-white uppercase tracking-wider drop-shadow">
+                    Mano inicial
+                  </h2>
+                  <p className="text-xs sm:text-sm text-amber-200 mt-1">
+                    Conservá o tocá las cartas que quieras reemplazar antes del pitazo inicial.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-6 mb-4 sm:mb-5 max-h-[60dvh] overflow-y-auto px-2 py-1">
+                  {bottomParticipant.hand.map((hc, idx) => {
+                    const tpl = findAnyPlayableCard(catalog, hc.templateId);
+                    if (!tpl) return null;
+                    const marked = mulliganSelected.includes(idx);
+                    return (
+                      <div key={hc.handCardId} className="relative">
+                        <FootballCard
+                          size="sm"
+                          name={tpl.name}
+                          position={tpl.position}
+                          aura={tpl.aura}
+                          attack={tpl.attack}
+                          defense={tpl.defense}
+                          effect={tpl.effect}
+                          effectDescription={tpl.effectDescription}
+                          rarity={tpl.rarity}
+                          cardKind={tpl.cardKind}
+                          photoUrl={getPlayerPhoto(tpl.id, tpl.photoId, tpl.clubId)}
+                          fallbackPhotoUrl={getPlayerFallback(tpl.id, tpl.clubId)}
+                          club={resolveCardClub(catalog, tpl) ?? bottomClub}
+                          showDescription
+                          selected={!marked}
+                          onClick={() =>
+                            setMulliganSelected((prev) =>
+                              prev.includes(idx) ? prev.filter((i) => i !== idx) : [...prev, idx],
+                            )
+                          }
+                          ariaLabel={`${tpl.name}: ${marked ? 'Marcada para reemplazar' : 'Conservar'}`}
+                        />
+                        {marked && (
+                          <div className="pointer-events-none absolute inset-0 rounded-2xl bg-red-950/65 border-2 border-red-400 flex flex-col items-center justify-center z-30">
+                            <X className="w-10 h-10 text-red-400 drop-shadow-lg" />
+                            <span className="px-2.5 py-0.5 rounded bg-red-700 text-white text-[11px] font-black uppercase tracking-wider shadow">
+                              Reemplazar
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <button
+                  type="button"
+                  disabled={submittingOnlineMove}
+                  onClick={handleConfirmOnlineMulligan}
+                  className="px-9 py-3 min-h-[48px] rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 hover:brightness-110 border-2 border-emerald-200 text-stone-950 font-display text-lg font-black uppercase tracking-wider shadow-xl cursor-pointer disabled:opacity-60"
+                >
+                  {submittingOnlineMove ? 'Confirmando...' : 'Confirmar Mano'}
+                </button>
+              </>
+            )}
+          </div>
+        );
+      })()}
+
       {/* Stage 1A: Opening Mulligan P1 */}
-      {introStage === 'mulligan_p1' && (
+      {!match.isOnline && introStage === 'mulligan_p1' && (
         <div
           role="dialog"
           aria-modal="true"
@@ -1150,7 +2675,7 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
 
           <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-6 mb-4 sm:mb-5 max-h-[60dvh] overflow-y-auto px-2 py-1">
             {match.player.hand.map((hc, idx) => {
-              const tpl = catalog.players.find((p) => p.id === hc.templateId);
+              const tpl = findAnyPlayableCard(catalog, hc.templateId);
               if (!tpl) return null;
               const marked = mulliganSelected.includes(idx);
               return (
@@ -1165,9 +2690,10 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
                     effect={tpl.effect}
                     effectDescription={tpl.effectDescription}
                     rarity={tpl.rarity}
+                    cardKind={tpl.cardKind}
                     photoUrl={getPlayerPhoto(tpl.id, tpl.photoId, tpl.clubId)}
                     fallbackPhotoUrl={getPlayerFallback(tpl.id, tpl.clubId)}
-                    club={catalog.clubs.find((c) => c.id === tpl.clubId) ?? p1Club}
+                    club={resolveCardClub(catalog, tpl) ?? p1Club}
                     showDescription
                     selected={!marked}
                     onClick={() =>
@@ -1251,7 +2777,7 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
 
           <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-6 mb-5 max-h-[60vh] overflow-y-auto px-2 py-1">
             {match.ai.hand.map((hc, idx) => {
-              const tpl = catalog.players.find((p) => p.id === hc.templateId);
+              const tpl = findAnyPlayableCard(catalog, hc.templateId);
               if (!tpl) return null;
               const marked = mulliganSelected.includes(idx);
               return (
@@ -1266,9 +2792,10 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
                     effect={tpl.effect}
                     effectDescription={tpl.effectDescription}
                     rarity={tpl.rarity}
+                    cardKind={tpl.cardKind}
                     photoUrl={getPlayerPhoto(tpl.id, tpl.photoId, tpl.clubId)}
                     fallbackPhotoUrl={getPlayerFallback(tpl.id, tpl.clubId)}
-                    club={catalog.clubs.find((c) => c.id === tpl.clubId) ?? p2Club}
+                    club={resolveCardClub(catalog, tpl) ?? p2Club}
                     showDescription
                     selected={!marked}
                     onClick={() =>
@@ -1324,7 +2851,7 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
               onClick={() => {
                 setIntroStage('live');
                 setTurnBanner('player');
-                soundFx.turnStartPlayer(soundEnabled);
+                soundFx.kickoff(soundEnabled);
                 showSpeech('player', '¡Vamos a la cancha!');
                 window.setTimeout(() => setTurnBanner(null), 1150);
               }}
@@ -1379,30 +2906,30 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
         <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center">
           <div
             className={`anim-turn-banner px-10 py-3.5 rounded-2xl border-2 shadow-[0_0_50px_rgba(0,0,0,0.9)] ${
-              turnBanner === 'player'
+              turnBanner === (match.onlineLocalSide ?? 'player')
                 ? 'bg-gradient-to-r from-amber-600/95 via-amber-500/95 to-amber-600/95 border-amber-200'
                 : 'bg-gradient-to-r from-zinc-900/95 via-black/95 to-zinc-900/95 border-red-500/80'
             }`}
           >
             <div
               className={`font-display text-3xl lg:text-4xl font-black uppercase tracking-widest text-center ${
-                turnBanner === 'player' ? 'text-stone-950' : 'text-white'
+                turnBanner === (match.onlineLocalSide ?? 'player') ? 'text-stone-950' : 'text-white'
               }`}
             >
               {match.isLocalPvp
                 ? `¡TURNO DE ${match[turnBanner].name.toUpperCase()}!`
-                : turnBanner === 'player'
+                : turnBanner === (match.onlineLocalSide ?? 'player')
                   ? '¡TU TURNO!'
                   : 'TURNO DEL RIVAL'}
             </div>
             <div
               className={`text-xs font-bold text-center mt-0.5 ${
-                turnBanner === 'player' ? 'text-stone-900' : 'text-amber-300'
+                turnBanner === (match.onlineLocalSide ?? 'player') ? 'text-stone-900' : 'text-amber-300'
               }`}
             >
-              {match.isLocalPvp || turnBanner === 'player'
+              {match.isLocalPvp || turnBanner === (match.onlineLocalSide ?? 'player')
                 ? `Turno ${match.turnNumber} · ${match[turnBanner].aura} Aura disponible`
-                : `${match.ai.coach.name} toma el control`}
+                : `${match[turnBanner].name} toma el control`}
             </div>
           </div>
         </div>
@@ -1410,23 +2937,42 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
 
       {/* TOP ZONE: Rival Card Backs + Compact Hearthstone Arched Rival Hero Crest */}
       <header className="relative z-20 flex items-start justify-between gap-2 px-2 sm:px-3 lg:px-5 pt-1.5 sm:pt-1 mobile-land:pt-0.5 pb-0.5 mobile-land:pb-0 shrink-0">
-        {/* Top-left Mode Plaque */}
+        {/* Top-left Mobile History Button + Desktop Mode Plaque */}
+        <button
+          type="button"
+          data-testid="mobile-history-btn"
+          onClick={() => setShowMobileHistory(true)}
+          aria-label="Abrir historial de jugadas"
+          className="desktop-tall:hidden obsidian-panel min-w-[40px] min-h-[40px] px-2.5 py-2 rounded-xl text-xs font-semibold text-amber-200 hover:border-amber-400/70 inline-flex items-center justify-center gap-1 cursor-pointer shrink-0"
+        >
+          <History className="w-4 h-4 text-amber-400" />
+        </button>
+
         <div className="hidden desktop-tall:flex items-center gap-2 obsidian-panel rounded-xl px-2.5 py-1">
           <ClubCrest club={stadiumClub} size={22} />
           <div>
             <div className="font-display text-[11px] font-bold text-white uppercase tracking-wide leading-tight">
-              {match.isTutorial
-                ? 'Debut Guiado'
-                : match.mode === 'historia'
-                  ? `Modo Historia${match.aiDifficulty ? ` · ${match.aiDifficulty === 'dificil' ? 'Difícil' : match.aiDifficulty === 'facil' ? 'Fácil' : 'Mediano'}` : ''}`
-                  : match.mode === 'torre'
-                    ? 'Modo Torre'
-                    : match.mode === 'draft'
-                      ? 'Draft 1 vs 1'
-                      : 'Partido Amistoso'}
+              {match.isOnline
+                ? `Sala Online · ${match.onlineRoomCode}`
+                : match.isTutorial
+                  ? 'Debut Guiado'
+                  : match.mode === 'historia'
+                    ? `Modo Historia${match.aiDifficulty ? ` · ${match.aiDifficulty === 'dificil' ? 'Difícil' : match.aiDifficulty === 'facil' ? 'Fácil' : 'Mediano'}` : ''}`
+                    : match.mode === 'torre'
+                      ? 'Modo Torre'
+                      : match.mode === 'draft'
+                        ? 'Draft 1 vs 1'
+                        : 'Partido Amistoso'}
             </div>
-            <div className="text-[10px] text-zinc-400">
-              Turno {match.turnNumber}/{match.maxTurns}
+            <div className="text-[10px] text-zinc-400 flex items-center gap-1.5">
+              <span>
+                Turno {match.turnNumber}/{match.maxTurns}
+              </span>
+              {tensionLevel === 'clutch' && !match.winner && (
+                <span className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/60 text-amber-300 text-[9px] font-black uppercase tracking-wider">
+                  Final Caliente
+                </span>
+              )}
             </div>
           </div>
         </div>
@@ -1509,7 +3055,9 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
               <div className="text-left leading-tight min-w-0">
                 <div className="flex items-center gap-1">
                   <span className="font-display text-xs sm:text-sm font-bold text-white truncate max-w-[110px] sm:max-w-none">
-                    {match.isLocalPvp ? topParticipant.name : topParticipant.coach.name}
+                    {match.isLocalPvp || match.isOnline
+                      ? topParticipant.name
+                      : topParticipant.coach.name}
                   </span>
                   {validAttackTargets.includes('rival_dt') && (
                     <span className="px-1.5 py-0.5 rounded bg-amber-500 text-stone-950 text-[9px] font-black uppercase animate-pulse shrink-0">
@@ -1518,8 +3066,10 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
                   )}
                 </div>
                 <div className="text-[9px] sm:text-[10px] text-zinc-400 whitespace-nowrap">
-                  {match.mode === 'draft' ? `DT ${topParticipant.coach.name}` : topSeason?.label ?? ''} · A
-                  {topParticipant.aura}/{topParticipant.maxAura}
+                  {match.mode === 'draft' || match.isOnline
+                    ? `DT ${topParticipant.coach.name}`
+                    : topSeason?.label ?? ''}{' '}
+                  · A{topParticipant.aura}/{topParticipant.maxAura}
                 </div>
               </div>
 
@@ -1680,13 +3230,23 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
         </aside>
       )}
 
-      {/* Rival Action Spotlight OR Alert Toast (suppressed while targeting banner is active) */}
-      {(!match.isLocalPvp && match.activeSide === 'ai' && rivalSpotlight) ||
+      {/* Rival Action Spotlight OR Online Disconnect Banner OR Alert Toast (suppressed while targeting banner is active) */}
+      {canClaimOnlineAbandon && onlineSession && !match.winner ? (
+        <div className="fixed top-[74px] sm:top-[90px] left-1/2 -translate-x-1/2 z-40">
+          <button
+            type="button"
+            onClick={() => claimOnlineAbandonmentVictory(onlineSession.roomCode, onlineSession.uid)}
+            className="px-4 py-1.5 rounded-full bg-amber-500 hover:bg-amber-400 border-2 border-amber-200 text-stone-950 text-xs font-black shadow-2xl cursor-pointer animate-pulse"
+          >
+            Rival desconectado (+60s) · Reclamar Victoria
+          </button>
+        </div>
+      ) : (!match.isLocalPvp && !match.isOnline && match.activeSide === 'ai' && rivalSpotlight) ||
       (!isTargetingMode && bannerMessage) ? (
         <div className="pointer-events-none fixed top-[74px] sm:top-[90px] left-1/2 -translate-x-1/2 z-40 px-3 sm:px-4 py-1 rounded-full bg-black/92 border border-amber-400/80 text-amber-200 text-[11px] sm:text-xs font-bold shadow-[0_0_24px_rgba(245,158,11,0.45)] flex items-center gap-2 max-w-[calc(100vw-16px)]">
           <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
           <span className="truncate">
-            {!match.isLocalPvp && match.activeSide === 'ai' && rivalSpotlight
+            {!match.isLocalPvp && !match.isOnline && match.activeSide === 'ai' && rivalSpotlight
               ? rivalSpotlight
               : bannerMessage}
           </span>
@@ -1695,99 +3255,16 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
 
       {/* MIDDLE BATTLEFIELD: Left History Rail + Wide Unobstructed Pitches + Right End-Turn/Decks */}
       <main className="relative z-10 flex-1 min-h-0 flex items-center justify-between px-1.5 sm:px-2 lg:px-4 gap-2">
-        {/* LEFT RAIL: Compact Hearthstone History Strip + Floating Rival Card Reveal / Hover Card Preview */}
+        {/* LEFT RAIL: Compact Visual History Strip + Hover Card Preview */}
         <aside className="hidden desktop-tall:flex flex-col items-start gap-2 w-14 shrink-0 relative z-30">
-          <div className="flex flex-col gap-1.5 bg-black/75 border border-amber-400/30 rounded-xl p-1.5 shadow-xl">
-            {match.combatLog.slice(0, 6).map((entry) => {
-              const isAi = entry.side === 'ai';
-              const isPlayer = entry.side === 'player';
-              return (
-                <div
-                  key={entry.id}
-                  onMouseEnter={() => setHoveredHistoryId(entry.id)}
-                  onMouseLeave={() => setHoveredHistoryId(null)}
-                  className={`relative w-9 h-9 rounded-lg border flex items-center justify-center cursor-help transition-transform hover:scale-110 ${
-                    isAi
-                      ? 'bg-red-950/90 border-red-400/60 text-red-200'
-                      : isPlayer
-                        ? 'bg-sky-950/90 border-sky-400/60 text-sky-200'
-                        : 'bg-zinc-900 border-amber-400/50 text-amber-300'
-                  }`}
-                >
-                  {entry.message.includes('Gol') || entry.message.includes('Remate') ? (
-                    <Swords className="w-4 h-4" />
-                  ) : entry.message.includes('activó') ? (
-                    <Sparkles className="w-4 h-4" />
-                  ) : (
-                    <Flag className="w-4 h-4" />
-                  )}
-
-                  {hoveredHistoryId === entry.id && (
-                    <div className="pointer-events-none absolute left-11 top-1/2 -translate-y-1/2 w-64 px-3 py-2 rounded-xl bg-black/95 border border-amber-400/70 text-[11px] text-zinc-100 shadow-2xl z-50">
-                      <span className="font-bold text-amber-400">T{entry.turn}: </span>
-                      {entry.message}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Big Hearthstone Rival Card Reveal (when AI plays a card or Coach Power!) */}
-          {rivalReveal && (
-            <div className="pointer-events-none fixed left-20 top-1/2 -translate-y-1/2 z-40 anim-reveal-card">
-              {rivalReveal.kind === 'player' ? (
-                <div className="flex flex-col items-center gap-1">
-                  <span className={`px-2.5 py-0.5 rounded-full border text-[10px] font-black uppercase shadow-lg ${topTheme.softBadge}`}>
-                    Jugada Rival
-                  </span>
-                  <FootballCard
-                    size="md"
-                    name={rivalReveal.template.name}
-                    position={rivalReveal.template.position}
-                    aura={rivalReveal.template.aura}
-                    attack={rivalReveal.template.attack}
-                    defense={rivalReveal.template.defense}
-                    effect={rivalReveal.template.effect}
-                    effectDescription={rivalReveal.template.effectDescription}
-                    rarity={rivalReveal.template.rarity}
-                    photoUrl={getPlayerPhoto(
-                      rivalReveal.template.id,
-                      rivalReveal.template.photoId,
-                      topParticipant.clubId,
-                    )}
-                    fallbackPhotoUrl={getPlayerFallback(
-                      rivalReveal.template.id,
-                      topParticipant.clubId,
-                    )}
-                    club={topClub}
-                    showDescription
-                  />
-                </div>
-              ) : (
-                <div className={`obsidian-panel w-56 rounded-2xl p-3 border-2 shadow-2xl text-center ${topTheme.accentBorder}`}>
-                  <div className={`text-[10px] font-black uppercase mb-1 ${topTheme.accentText}`}>
-                    Orden del DT Rival
-                  </div>
-                  <img
-                    src={topCoachPhoto}
-                    alt={rivalReveal.coach.name}
-                    referrerPolicy="no-referrer"
-                    className="w-16 h-16 rounded-xl object-cover mx-auto border border-amber-400/60"
-                  />
-                  <div className="font-display text-base font-bold text-white mt-1.5">
-                    {rivalReveal.actionLabel}
-                  </div>
-                  <p className="text-[11px] text-zinc-300 mt-1 leading-snug">
-                    {rivalReveal.actionDetail}
-                  </p>
-                </div>
-              )}
-            </div>
-          )}
+          <MatchHistoryRail
+            entries={match.combatLog}
+            catalog={catalog}
+            photos={photos}
+          />
 
           {/* Non-blocking Hover Card Effect Preview (appears when inspecting a unit/card) */}
-          {!rivalReveal && hoveredCardInfo && (
+          {!cardReveal && hoveredCardInfo && (
             <div
               data-testid="card-effect-panel"
               className="pointer-events-none fixed left-20 top-1/2 -translate-y-1/2 z-30 w-56 obsidian-panel rounded-xl p-2.5 border border-amber-400/50 shadow-2xl"
@@ -1815,15 +3292,24 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
 
         {/* CENTER BATTLEFIELD: WIDE OPEN SYMMETRICAL PITCHES WITH OVAL TOKENS */}
         <section
+          ref={pitchSectionRef}
           aria-label="Cancha de juego"
-          className="relative flex-1 min-w-0 h-full min-h-0 flex flex-col items-center justify-center gap-1 mobile-land:gap-0.5 py-1 mobile-land:py-0 max-w-4xl mx-auto"
+          className={`relative flex-1 min-w-0 h-full min-h-0 flex flex-col items-center justify-center gap-1 mobile-land:gap-0.5 py-1 mobile-land:py-0 max-w-4xl mx-auto rounded-3xl transition-colors ${
+            handDrag?.overPitch
+              ? 'ring-2 ring-amber-400/80 bg-amber-400/5 shadow-[inset_0_0_40px_rgba(251,191,36,0.16)]'
+              : ''
+          }`}
         >
           {isTargetingMode && (
             <div className="z-30 flex flex-wrap items-center justify-center gap-2 px-3 py-1 rounded-xl bg-amber-950/95 border border-amber-400 text-amber-100 text-[11px] sm:text-xs font-semibold shadow-lg shrink-0 max-w-full">
               <span className="text-center">
-                {isTargetingEnemy
-                  ? 'Elegí una carta rival en cancha o el DT rival para atacar con 1 de daño.'
-                  : 'Seleccioná un futbolista aliado en cancha para aplicar el efecto.'}
+                {isTargetingSpellEnemy
+                  ? 'Elegí un futbolista rival en cancha para lanzar el hechizo.'
+                  : isTargetingEnemy
+                    ? 'Elegí una carta rival en cancha o el DT rival para atacar con 1 de daño.'
+                    : match.phase === 'targeting_spell_ally'
+                      ? 'Elegí un futbolista aliado en cancha para lanzar el hechizo.'
+                      : 'Seleccioná un futbolista aliado en cancha para aplicar el efecto.'}
               </span>
               <button
                 type="button"
@@ -1846,17 +3332,37 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
               </span>
             ) : (
               topParticipant.pitch.map((unit) => {
-                const isTarget = validAttackTargets.includes(unit.instanceId);
-                const animClass =
-                  lastSummonedId === unit.instanceId
+                const isTarget =
+                  validAttackTargets.includes(unit.instanceId) ||
+                  handDrag?.hoverTargetId === unit.instanceId;
+                const isLunging = lungeState?.unitId === unit.instanceId;
+                const animClass = isLunging
+                  ? 'anim-physical-lunge'
+                  : lastSummonedId === unit.instanceId
                     ? 'anim-card-slam'
                     : activeAttackerId === unit.instanceId
                       ? 'anim-attack-lunge'
                       : impactTargetId === unit.instanceId
                         ? 'anim-combat-shake'
                         : '';
+                const unitLungeStyle = isLunging
+                  ? ({
+                      '--lunge-dx': `${lungeState.dx}px`,
+                      '--lunge-dy': `${lungeState.dy}px`,
+                    } as React.CSSProperties)
+                  : undefined;
                 return (
-                  <div key={unit.instanceId} data-attack-target={unit.instanceId}>
+                  <div
+                    key={unit.instanceId}
+                    data-attack-target={unit.instanceId}
+                    className="relative"
+                  >
+                    {impactTargetId === unit.instanceId && (
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -inset-2 rounded-full border-2 border-amber-300 bg-red-500/25 z-40 anim-impact-flash"
+                      />
+                    )}
                     <PitchToken
                       instanceId={unit.instanceId}
                       clubId={unit.clubId ?? topParticipant.clubId}
@@ -1866,7 +3372,9 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
                       defense={getRemainingDefense(unit)}
                       maxDefense={getMaxEffectiveDefense(unit)}
                       damageTaken={unit.damageTaken}
-                      attackBuffed={unit.tempAttackMod > 0}
+                      attackBuffed={
+                        unit.tempAttackMod > 0 || (unit.persistentAttackBuff ?? 0) > 0
+                      }
                       defenseBuffed={
                         unit.tempDefenseMod > 0 || (unit.persistentDefenseBuff ?? 0) > 0
                       }
@@ -1886,6 +3394,7 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
                       validTarget={isTarget}
                       justSummoned={lastSummonedId === unit.instanceId}
                       animClass={animClass}
+                      lungeStyle={unitLungeStyle}
                       floatingBadge={floatingDamages[unit.instanceId] ?? null}
                       onInspectHover={() =>
                         setHoveredCardInfo({
@@ -1899,7 +3408,21 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
                           rarity: unit.rarity,
                         })
                       }
-                      onClick={() => handleClickTopPitchUnit(unit.instanceId)}
+                      onPointerDown={(e) => {
+                        suppressPitchClickRef.current = null;
+                        startLongPress(e.clientX, e.clientY, () => {
+                          suppressPitchClickRef.current = unit.instanceId;
+                          openInspectUnit(unit);
+                        });
+                      }}
+                      onContextMenu={(e) => e.preventDefault()}
+                      onClick={() => {
+                        if (suppressPitchClickRef.current === unit.instanceId) {
+                          suppressPitchClickRef.current = null;
+                          return;
+                        }
+                        handleClickTopPitchUnit(unit.instanceId);
+                      }}
                     />
                   </div>
                 );
@@ -1917,80 +3440,114 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
           >
             {bottomParticipant.pitch.length === 0 ? (
               <span className="px-3 py-0.5 rounded-full bg-black/55 text-[11px] sm:text-xs text-emerald-100/90 font-semibold tracking-wider uppercase shadow">
-                Tu Cancha · Jugá una carta para convocar
+                Tu Cancha · Jugá o arrastrá una carta para convocar
               </span>
             ) : (
               bottomParticipant.pitch.map((unit) => {
                 const attackable =
                   isHumanControlledTurn && canUnitAttack(unit, match.turnNumber);
                 const sleeping = unit.summonedTurn === match.turnNumber && unit.effect !== 'E2';
-                const animClass =
-                  lastSummonedId === unit.instanceId
+                const isLunging = lungeState?.unitId === unit.instanceId;
+                const animClass = isLunging
+                  ? 'anim-physical-lunge'
+                  : lastSummonedId === unit.instanceId
                     ? 'anim-card-slam'
                     : activeAttackerId === unit.instanceId
                       ? 'anim-attack-lunge'
                       : impactTargetId === unit.instanceId
                         ? 'anim-combat-shake'
                         : '';
+                const unitLungeStyle = isLunging
+                  ? ({
+                      '--lunge-dx': `${lungeState.dx}px`,
+                      '--lunge-dy': `${lungeState.dy}px`,
+                    } as React.CSSProperties)
+                  : undefined;
                 return (
-                  <PitchToken
-                    key={unit.instanceId}
-                    instanceId={unit.instanceId}
-                    clubId={unit.clubId ?? bottomParticipant.clubId}
-                    name={unit.name}
-                    position={unit.position}
-                    attack={getEffectiveAttack(unit)}
-                    defense={getRemainingDefense(unit)}
-                    maxDefense={getMaxEffectiveDefense(unit)}
-                    damageTaken={unit.damageTaken}
-                    attackBuffed={unit.tempAttackMod > 0}
-                    defenseBuffed={
-                      unit.tempDefenseMod > 0 || (unit.persistentDefenseBuff ?? 0) > 0
-                    }
-                    attackDebuffed={getEffectiveAttack(unit) < unit.baseAttack}
-                    defenseDebuffed={unit.tempDefenseMod < 0}
-                    effect={unit.effect}
-                    rarity={unit.rarity}
-                    photoUrl={getPlayerPhoto(
-                      unit.templateId,
-                      unit.photoId,
-                      unit.clubId ?? bottomParticipant.clubId,
+                  <div key={unit.instanceId} className="relative">
+                    {impactTargetId === unit.instanceId && (
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -inset-2 rounded-full border-2 border-amber-300 bg-red-500/25 z-40 anim-impact-flash"
+                      />
                     )}
-                    fallbackPhotoUrl={getPlayerFallback(
-                      unit.templateId,
-                      unit.clubId ?? bottomParticipant.clubId,
-                    )}
-                    canAttack={attackable}
-                    selected={selectedAttackerId === unit.instanceId}
-                    sleeping={sleeping}
-                    isAllyTarget={isTargetingAlly}
-                    justSummoned={lastSummonedId === unit.instanceId}
-                    animClass={animClass}
-                    floatingBadge={floatingDamages[unit.instanceId] ?? null}
-                    onInspectHover={() =>
-                      setHoveredCardInfo({
-                        name: unit.name,
-                        position: unit.position,
-                        effect: unit.effect,
-                        effectDescription: unit.effectDescription,
-                        aura: unit.baseAura,
-                        attack: getEffectiveAttack(unit),
-                        defense: getRemainingDefense(unit),
-                        rarity: unit.rarity,
-                      })
-                    }
-                    onPointerDown={(e) => {
-                      if (attackable && !isTargetingMode && selectedAttackerId !== unit.instanceId) {
-                        isDraggingAttackRef.current = true;
-                        justSelectedViaPointerDownRef.current = unit.instanceId;
-                        const rect = e.currentTarget.getBoundingClientRect();
-                        startAttackerTargeting(unit.instanceId, rect, e.clientX, e.clientY);
-                      } else if (attackable && !isTargetingMode && selectedAttackerId === unit.instanceId) {
-                        isDraggingAttackRef.current = true;
+                    <PitchToken
+                      instanceId={unit.instanceId}
+                      clubId={unit.clubId ?? bottomParticipant.clubId}
+                      name={unit.name}
+                      position={unit.position}
+                      attack={getEffectiveAttack(unit)}
+                      defense={getRemainingDefense(unit)}
+                      maxDefense={getMaxEffectiveDefense(unit)}
+                      damageTaken={unit.damageTaken}
+                      attackBuffed={
+                        unit.tempAttackMod > 0 || (unit.persistentAttackBuff ?? 0) > 0
                       }
-                    }}
-                    onClick={(e) => handleClickBottomPitchUnit(unit.instanceId, e)}
-                  />
+                      defenseBuffed={
+                        unit.tempDefenseMod > 0 || (unit.persistentDefenseBuff ?? 0) > 0
+                      }
+                      attackDebuffed={getEffectiveAttack(unit) < unit.baseAttack}
+                      defenseDebuffed={unit.tempDefenseMod < 0}
+                      effect={unit.effect}
+                      rarity={unit.rarity}
+                      photoUrl={getPlayerPhoto(
+                        unit.templateId,
+                        unit.photoId,
+                        unit.clubId ?? bottomParticipant.clubId,
+                      )}
+                      fallbackPhotoUrl={getPlayerFallback(
+                        unit.templateId,
+                        unit.clubId ?? bottomParticipant.clubId,
+                      )}
+                      canAttack={attackable}
+                      selected={selectedAttackerId === unit.instanceId}
+                      sleeping={sleeping}
+                      isAllyTarget={
+                        isTargetingAlly || handDrag?.hoverTargetId === unit.instanceId
+                      }
+                      justSummoned={lastSummonedId === unit.instanceId}
+                      animClass={animClass}
+                      lungeStyle={unitLungeStyle}
+                      floatingBadge={floatingDamages[unit.instanceId] ?? null}
+                      onInspectHover={() =>
+                        setHoveredCardInfo({
+                          name: unit.name,
+                          position: unit.position,
+                          effect: unit.effect,
+                          effectDescription: unit.effectDescription,
+                          aura: unit.baseAura,
+                          attack: getEffectiveAttack(unit),
+                          defense: getRemainingDefense(unit),
+                          rarity: unit.rarity,
+                        })
+                      }
+                      onPointerDown={(e) => {
+                        suppressPitchClickRef.current = null;
+                        startLongPress(e.clientX, e.clientY, () => {
+                          attackPressRef.current = null;
+                          suppressPitchClickRef.current = unit.instanceId;
+                          openInspectUnit(unit);
+                        });
+                        if (attackable && !isTargetingMode) {
+                          attackPressRef.current = {
+                            unitId: unit.instanceId,
+                            startX: e.clientX,
+                            startY: e.clientY,
+                            rect: e.currentTarget.getBoundingClientRect(),
+                            movedPastThreshold: false,
+                          };
+                        }
+                      }}
+                      onContextMenu={(e) => e.preventDefault()}
+                      onClick={(e) => {
+                        if (suppressPitchClickRef.current === unit.instanceId) {
+                          suppressPitchClickRef.current = null;
+                          return;
+                        }
+                        handleClickBottomPitchUnit(unit.instanceId, e);
+                      }}
+                    />
+                  </div>
                 );
               })
             )}
@@ -2018,6 +3575,23 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
             </div>
           </div>
 
+          {/* Online 45s Turn Timer Badge (Desktop) */}
+          {match.isOnline && onlineRoom?.status === 'playing' && !match.winner && (
+            <div
+              data-testid="online-turn-timer"
+              className={`w-full px-2.5 py-1.5 rounded-xl border text-center font-display text-xs font-black uppercase tracking-wider tabular-nums flex items-center justify-center gap-1.5 ${
+                remainingTurnSeconds <= 10
+                  ? 'bg-rose-950/90 border-rose-400 text-rose-200 animate-pulse'
+                  : remainingTurnSeconds <= 15
+                    ? 'bg-amber-950/90 border-amber-400 text-amber-200'
+                    : 'bg-black/75 border-sky-400/50 text-sky-200'
+              }`}
+            >
+              <Clock className="w-3.5 h-3.5" />
+              <span>{remainingTurnSeconds}s</span>
+            </div>
+          )}
+
           {/* Hearthstone End Turn Button */}
           <button
             type="button"
@@ -2040,7 +3614,9 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
                 : jobsDone
                   ? 'Listo'
                   : 'Finalizar'
-              : 'Esperando...'}
+              : match.isOnline
+                ? `Turno ${topParticipant.name}`
+                : 'Esperando...'}
           </button>
 
           {/* Active Player Deck Stack */}
@@ -2099,12 +3675,15 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
           bottomParticipant.hand[mobileSelectedHandIdx] &&
           (() => {
             const selectedHc = bottomParticipant.hand[mobileSelectedHandIdx];
-            const tpl = catalog.players.find((p) => p.id === selectedHc.templateId);
+            const tpl = findAnyPlayableCard(catalog, selectedHc.templateId);
             if (!tpl) return null;
+            const isSpell = tpl.cardKind === 'hechizo';
+            const summonsSelf = isSummoningSpell(tpl);
+            const needsPitchSlot = !isSpell || summonsSelf;
             const isPlayable =
               isHumanControlledTurn &&
               bottomParticipant.aura >= tpl.aura &&
-              bottomParticipant.pitch.length < MAX_PITCH_SIZE;
+              (!needsPitchSlot || bottomParticipant.pitch.length < MAX_PITCH_SIZE);
             return (
               <div
                 data-testid="mobile-hand-preview-bar"
@@ -2119,17 +3698,23 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
                       {tpl.name}
                     </span>
                     <span className="text-[11px] font-bold text-amber-300 tabular-nums shrink-0">
-                      {tpl.attack}/{tpl.defense}
+                      {summonsSelf
+                        ? `Hechizo ${tpl.attack}/${tpl.defense}`
+                        : isSpell
+                          ? 'Hechizo'
+                          : `${tpl.attack}/${tpl.defense}`}
                     </span>
                   </div>
                   <p className="text-[11px] text-zinc-300 truncate mt-0.5">
-                    {EFFECT_CATALOG[tpl.effect].name}: {tpl.effectDescription}
+                    {isSpell
+                      ? tpl.effectDescription
+                      : `${EFFECT_CATALOG[tpl.effect].name}: ${tpl.effectDescription}`}
                   </p>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
-                    onClick={() => setInspectedCard(tpl)}
+                    onClick={() => openInspectTemplate(tpl)}
                     aria-label="Ver detalles de la carta"
                     className="min-h-[40px] mobile-land:min-h-[34px] px-2.5 py-1.5 mobile-land:py-1 rounded-lg bg-zinc-800 border border-zinc-600 text-zinc-200 text-xs font-bold cursor-pointer"
                   >
@@ -2146,7 +3731,11 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
                     }}
                     className="min-h-[40px] mobile-land:min-h-[34px] px-3.5 py-1.5 mobile-land:py-1 rounded-lg bg-amber-400 disabled:bg-zinc-800 disabled:text-zinc-500 text-stone-950 font-display text-xs font-black uppercase tracking-wider cursor-pointer"
                   >
-                    {isPlayable ? 'Jugar' : 'Sin Aura'}
+                    {isPlayable
+                      ? 'Jugar'
+                      : bottomParticipant.aura < tpl.aura
+                        ? 'Sin Aura'
+                        : 'Cancha Llena'}
                   </button>
                   <button
                     type="button"
@@ -2168,6 +3757,18 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
               <span className="px-2 py-0.5 rounded-lg bg-sky-500/20 border border-sky-400/50 text-sky-300 font-display font-black">
                 Aura {bottomParticipant.aura}/{bottomParticipant.maxAura}
               </span>
+              {match.isOnline && onlineRoom?.status === 'playing' && !match.winner && (
+                <span
+                  className={`px-1.5 py-0.5 rounded-lg border text-[11px] font-black inline-flex items-center gap-1 ${
+                    remainingTurnSeconds <= 10
+                      ? 'bg-rose-950/90 border-rose-400 text-rose-200 animate-pulse'
+                      : 'bg-zinc-900 border-sky-400/40 text-sky-200'
+                  }`}
+                >
+                  <Clock className="w-3 h-3" />
+                  {remainingTurnSeconds}s
+                </span>
+              )}
               <span className="text-[11px] text-zinc-300 font-semibold whitespace-nowrap">
                 Mazo {bottomParticipant.deck.length} · T{match.turnNumber}/{match.maxTurns}
               </span>
@@ -2337,7 +3938,9 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
 
         {/* Tucked Fan Hand (hidden during handoff curtain so opposing player never peeks!) */}
         <div
+          ref={handTrayRef}
           data-testid="player-hand"
+          onMouseLeave={() => setHoveredCardInfo(null)}
           aria-label={`Tu mano: ${bottomParticipant.hand.length} cartas`}
           className={`pointer-events-auto relative flex items-end gap-1.5 desktop-tall:gap-0 px-3 sm:px-4 pt-2 mobile-land:pt-0.5 pb-0.5 mobile-land:pb-0 max-w-full overflow-x-auto desktop-tall:overflow-visible no-scrollbar snap-x ${
             bottomParticipant.hand.length >= 4
@@ -2347,7 +3950,7 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
         >
           {!handoffSide &&
             bottomParticipant.hand.map((handCard, idx) => {
-              const tpl = catalog.players.find((p) => p.id === handCard.templateId);
+              const tpl = findAnyPlayableCard(catalog, handCard.templateId);
               if (!tpl) return null;
               const total = bottomParticipant.hand.length;
               const mid = (total - 1) / 2;
@@ -2358,11 +3961,14 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
                 typeof window !== 'undefined' &&
                 window.innerWidth >= 768 &&
                 window.innerHeight >= 520;
+              const isSpell = tpl.cardKind === 'hechizo';
+              const needsPitchSlot = !isSpell || isSummoningSpell(tpl);
               const isPlayable =
                 isHumanControlledTurn &&
                 bottomParticipant.aura >= tpl.aura &&
-                bottomParticipant.pitch.length < MAX_PITCH_SIZE;
+                (!needsPitchSlot || bottomParticipant.pitch.length < MAX_PITCH_SIZE);
               const isMobileSelected = mobileSelectedHandIdx === idx;
+              const isBeingDragged = handDrag?.handIndex === idx;
 
               const isTutorialTargetCard =
                 isTutorialLive &&
@@ -2376,6 +3982,32 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
               return (
                 <div
                   key={handCard.handCardId}
+                  draggable={false}
+                  onDragStart={(e) => e.preventDefault()}
+                  onPointerDown={(e) => {
+                    suppressHandClickRef.current = false;
+                    startLongPress(e.clientX, e.clientY, () => {
+                      handDragCandidateRef.current = null;
+                      suppressHandClickRef.current = true;
+                      setHoveredCardInfo(null);
+                      openInspectTemplate(tpl);
+                    });
+                    if (isPlayable) {
+                      handDragCandidateRef.current = {
+                        handIndex: idx,
+                        tpl,
+                        startX: e.clientX,
+                        startY: e.clientY,
+                        currentX: e.clientX,
+                        currentY: e.clientY,
+                        pointerType: e.pointerType || 'mouse',
+                        pointerId: e.pointerId,
+                        engaged: false,
+                        cancelledForScroll: false,
+                      };
+                    }
+                  }}
+                  onContextMenu={(e) => e.preventDefault()}
                   style={{
                     transform: isMobileSelected
                       ? 'translateY(-8px) scale(1.04)'
@@ -2384,6 +4016,8 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
                         : undefined,
                   }}
                   className={`relative group snap-start desktop-tall:-mx-1 mobile-land:w-[68px] mobile-land:h-[94px] shrink-0 transition-all duration-150 desktop-tall:hover:-translate-y-12 desktop-tall:hover:scale-[1.24] desktop-tall:hover:rotate-0 hover:z-50 desktop-tall:focus-within:-translate-y-12 desktop-tall:focus-within:scale-[1.24] desktop-tall:focus-within:rotate-0 focus-within:z-50 ${
+                    isBeingDragged ? 'opacity-25 scale-95' : ''
+                  } ${
                     isMobileSelected
                       ? 'ring-3 ring-amber-400 rounded-xl z-40 shadow-[0_0_24px_rgba(251,191,36,0.85)]'
                       : isTutorialTargetCard
@@ -2407,9 +4041,10 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
                       effect={tpl.effect}
                       effectDescription={tpl.effectDescription}
                       rarity={tpl.rarity}
+                      cardKind={tpl.cardKind}
                       photoUrl={getPlayerPhoto(tpl.id, tpl.photoId, tpl.clubId)}
                       fallbackPhotoUrl={getPlayerFallback(tpl.id, tpl.clubId)}
-                      club={catalog.clubs.find((c) => c.id === tpl.clubId) ?? bottomClub}
+                      club={resolveCardClub(catalog, tpl) ?? bottomClub}
                       playable={isPlayable}
                       onInspectHover={() =>
                         setHoveredCardInfo({
@@ -2424,6 +4059,10 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
                         })
                       }
                       onClick={() => {
+                        if (suppressHandClickRef.current) {
+                          suppressHandClickRef.current = false;
+                          return;
+                        }
                         if (
                           typeof window !== 'undefined' &&
                           (window.innerWidth < 768 || window.innerHeight < 520)
@@ -2445,7 +4084,7 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      setInspectedCard(tpl);
+                      openInspectTemplate(tpl);
                     }}
                     aria-label={`Inspeccionar carta ${tpl.name}`}
                     className="hidden desktop-tall:flex items-center justify-center absolute -top-1.5 -right-1.5 z-30 w-5 h-5 rounded-full bg-zinc-900 border border-amber-400/80 text-amber-300 text-[10px] font-bold opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
@@ -2458,64 +4097,134 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
         </div>
       </footer>
 
-      {/* Card Inspector Modal */}
-      {inspectedCard && (
+      {/* Floating Ghost Preview for Hand Drag-to-Play */}
+      {handDrag && (
         <div
-          role="dialog"
-          aria-modal="true"
-          onClick={() => setInspectedCard(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-4"
+          aria-hidden="true"
+          data-testid="hand-drag-ghost"
+          style={{
+            left: `${handDrag.currentX}px`,
+            top: `${handDrag.currentY}px`,
+          }}
+          className="pointer-events-none fixed -translate-x-1/2 -translate-y-1/2 z-[55] scale-105 rotate-2 drop-shadow-[0_18px_32px_rgba(0,0,0,0.85)]"
         >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="obsidian-panel max-w-lg w-full max-h-[90vh] overflow-y-auto rounded-2xl p-4 sm:p-6 flex flex-col sm:flex-row items-center gap-4 sm:gap-5"
-          >
-            <FootballCard
-              size="md"
-              name={inspectedCard.name}
-              position={inspectedCard.position}
-              aura={inspectedCard.aura}
-              attack={inspectedCard.attack}
-              defense={inspectedCard.defense}
-              effect={inspectedCard.effect}
-              effectDescription={inspectedCard.effectDescription}
-              rarity={inspectedCard.rarity}
-              photoUrl={getPlayerPhoto(inspectedCard.id, inspectedCard.photoId, inspectedCard.clubId)}
-              fallbackPhotoUrl={getPlayerFallback(inspectedCard.id, inspectedCard.clubId)}
-              club={catalog.clubs.find((c) => c.id === inspectedCard.clubId) ?? bottomClub}
-              showDescription
-              holo
-            />
-            <div className="flex-1 space-y-3">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h3 className="font-display text-2xl font-bold text-white">
-                    {inspectedCard.name}
-                  </h3>
-                  <p className={`text-xs font-medium ${bottomTheme.accentText}`}>
-                    {inspectedCard.position}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setInspectedCard(null)}
-                  aria-label="Cerrar inspección"
-                  className="p-1.5 rounded-lg bg-zinc-900 text-zinc-300 hover:text-white cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-              <div className="p-3 rounded-xl bg-black/50 border border-white/10 text-xs text-zinc-200">
-                <strong className="text-amber-400 block mb-1">
-                  {EFFECT_CATALOG[inspectedCard.effect].name}
-                </strong>
-                {inspectedCard.effectDescription}
-              </div>
-              <p className="text-xs text-zinc-400 italic">{inspectedCard.historicalNote}</p>
+          <FootballCard
+            size="xs"
+            name={handDrag.tpl.name}
+            position={handDrag.tpl.position}
+            aura={handDrag.tpl.aura}
+            attack={handDrag.tpl.attack}
+            defense={handDrag.tpl.defense}
+            effect={handDrag.tpl.effect}
+            effectDescription={handDrag.tpl.effectDescription}
+            rarity={handDrag.tpl.rarity}
+            cardKind={handDrag.tpl.cardKind}
+            photoUrl={getPlayerPhoto(handDrag.tpl.id, handDrag.tpl.photoId, handDrag.tpl.clubId)}
+            fallbackPhotoUrl={getPlayerFallback(handDrag.tpl.id, handDrag.tpl.clubId)}
+            club={resolveCardClub(catalog, handDrag.tpl) ?? bottomClub}
+            playable={handDrag.overPitch}
+          />
+          {handDrag.overPitch && (
+            <div className="mt-1 text-center">
+              <span className="px-2 py-0.5 rounded-full bg-amber-400 text-stone-950 text-[10px] font-black uppercase shadow-lg">
+                {handDrag.hoverTargetId ? 'Soltar sobre objetivo' : 'Soltar para jugar'}
+              </span>
             </div>
-          </div>
+          )}
         </div>
       )}
+
+      {/* Mobile Play History Drawer */}
+      <MobileHistoryDrawer
+        open={showMobileHistory}
+        entries={match.combatLog}
+        catalog={catalog}
+        photos={photos}
+        onClose={() => setShowMobileHistory(false)}
+      />
+
+      {/* Card Inspector Modal (Long-Press on Mobile/Desktop or '?' Button) */}
+      {inspectedCard && (() => {
+        const tpl = inspectedCard.template;
+        const displayAtk = inspectedCard.liveAttack ?? tpl.attack;
+        const displayDef = inspectedCard.liveDefense ?? tpl.defense;
+        const displayEff = inspectedCard.liveEffect ?? tpl.effect;
+        const displayEffDesc = inspectedCard.liveEffectDescription ?? tpl.effectDescription;
+        const audioSrc =
+          (tpl.audioId && photos[tpl.audioId]) || tpl.spellEffect?.audioPath;
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Inspección de ${tpl.name}`}
+            data-testid="card-inspector-modal"
+            onClick={() => setInspectedCard(null)}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-4"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="obsidian-panel max-w-lg w-full max-h-[90vh] overflow-y-auto rounded-2xl p-4 sm:p-6 flex flex-col sm:flex-row items-center gap-4 sm:gap-5"
+            >
+              <FootballCard
+                size="md"
+                name={tpl.name}
+                position={tpl.position}
+                aura={tpl.aura}
+                attack={displayAtk}
+                defense={displayDef}
+                effect={displayEff}
+                effectDescription={displayEffDesc}
+                rarity={tpl.rarity}
+                cardKind={tpl.cardKind}
+                photoUrl={getPlayerPhoto(tpl.id, tpl.photoId, tpl.clubId)}
+                fallbackPhotoUrl={getPlayerFallback(tpl.id, tpl.clubId)}
+                club={resolveCardClub(catalog, tpl) ?? bottomClub}
+                showDescription
+                holo
+              />
+              <div className="flex-1 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 className="font-display text-2xl font-bold text-white">
+                      {tpl.name}
+                    </h3>
+                    <p className={`text-xs font-medium ${bottomTheme.accentText}`}>
+                      {tpl.position} · Aura {tpl.aura}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setInspectedCard(null)}
+                    aria-label="Cerrar inspección"
+                    className="p-1.5 rounded-lg bg-zinc-900 text-zinc-300 hover:text-white cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="p-3 rounded-xl bg-black/50 border border-white/10 text-xs text-zinc-200">
+                  <strong className="text-amber-400 block mb-1">
+                    {tpl.cardKind === 'hechizo'
+                      ? 'Efecto de Hechizo'
+                      : EFFECT_CATALOG[displayEff].name}
+                  </strong>
+                  {displayEffDesc}
+                </div>
+                {audioSrc && (
+                  <button
+                    type="button"
+                    onClick={() => soundFx.playPreviewAudio(audioSrc)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-500/20 border border-sky-400/50 text-sky-200 hover:bg-sky-500/30 text-xs font-bold cursor-pointer"
+                  >
+                    <Volume2 className="w-3.5 h-3.5" />
+                    Escuchar audio
+                  </button>
+                )}
+                <p className="text-xs text-zinc-400 italic">{tpl.historicalNote}</p>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Pause Modal */}
       {paused && !match.winner && (
@@ -2553,14 +4262,30 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
                 <HelpCircle className="w-4 h-4" />
                 Guía de Reglas y Habilidades
               </button>
-              <button
-                type="button"
-                onClick={onRestartMatch}
-                className="w-full py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-100 font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <RotateCcw className="w-4 h-4" />
-                {match.mode === 'draft' ? 'Jugar Revancha (Mismos Planteles)' : 'Reiniciar Duelo'}
-              </button>
+              {!match.isOnline ? (
+                <button
+                  type="button"
+                  onClick={onRestartMatch}
+                  className="w-full py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-100 font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  {match.mode === 'draft' ? 'Jugar Revancha (Mismos Planteles)' : 'Reiniciar Duelo'}
+                </button>
+              ) : (
+                onlineSession && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setPaused(false);
+                      await forfeitOnlineRoom(onlineSession.roomCode, onlineSession.uid);
+                    }}
+                    className="w-full py-3 rounded-xl bg-rose-950/90 hover:bg-rose-900 border border-rose-500/60 text-rose-200 font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <Flag className="w-4 h-4" />
+                    Abandonar Partido (Derrota)
+                  </button>
+                )
+              )}
               {match.mode === 'draft' && onNewDraft && (
                 <button
                   type="button"
@@ -2576,21 +4301,33 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
                 className="w-full py-3 rounded-xl bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Flag className="w-4 h-4" />
-                {match.mode === 'historia' ? 'Volver a la Historia' : 'Volver al Menú Principal'}
+                {needsStarterDraftAfterTutorial
+                  ? 'Elegir mis 30 Cartas Iniciales'
+                  : match.mode === 'historia'
+                    ? 'Volver a la Historia'
+                    : match.isOnline
+                      ? 'Salir de la Sala (Sin abandonar)'
+                      : 'Volver al Menú Principal'}
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Live Mid-Match Abuelo Horacio Commentary Bubble (Story Mode 4+ Gol Hits) */}
+      {/* Live Mid-Match Abuelo Horacio Commentary Bubble (10s + pause on hover/touch) */}
       {abueloLiveComment && !match.winner && (
         <aside
           aria-live="polite"
           data-testid="abuelo-live-comment-bubble"
-          className="pointer-events-auto fixed bottom-32 inset-x-2 sm:inset-x-auto sm:bottom-24 sm:left-6 z-40 sm:max-w-sm anim-speech-pop"
+          onMouseEnter={() => setAbueloHovered(true)}
+          onMouseLeave={() => setAbueloHovered(false)}
+          onTouchStart={() => setAbueloHovered(true)}
+          onTouchEnd={() => setAbueloHovered(false)}
+          className={`pointer-events-auto fixed bottom-32 inset-x-2 sm:inset-x-auto sm:bottom-24 sm:left-6 z-40 sm:max-w-sm anim-abuelo-enter ${
+            abueloHovered ? 'abuelo-bubble-paused' : ''
+          }`}
         >
-          <div className="bg-[#fbf5e8] text-[#1c140d] rounded-2xl border-2 border-[#23170d] shadow-[0_18px_40px_rgba(0,0,0,0.8)] p-2.5 sm:p-3 flex items-start gap-2.5 sm:gap-3">
+          <div className="relative overflow-hidden bg-[#fbf5e8] text-[#1c140d] rounded-2xl border-2 border-[#23170d] shadow-[0_18px_40px_rgba(0,0,0,0.8)] p-2.5 sm:p-3 flex items-start gap-2.5 sm:gap-3">
             <img
               src={
                 abueloLiveComment.kind === 'player_big_goal'
@@ -2601,7 +4338,7 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
               referrerPolicy="no-referrer"
               className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl object-cover object-top border border-[#8c724d] shrink-0"
             />
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 pb-1">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-display text-xs font-bold uppercase tracking-wider text-[#92400e]">
                   Abuelo Horacio · Relato en vivo
@@ -2618,6 +4355,12 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
               <p className="text-xs font-medium text-[#23170d] leading-snug mt-0.5">
                 {abueloLiveComment.text}
               </p>
+            </div>
+            <div className="absolute inset-x-0 bottom-0 h-1 bg-[#e5d2aa]">
+              <div
+                key={abueloLiveComment.id}
+                className="h-full bg-[#b45309] anim-abuelo-bar"
+              />
             </div>
           </div>
         </aside>
@@ -2704,10 +4447,11 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
         </div>
       )}
 
-      {/* Post-Victory 1-of-16 Reward Picker Modal (skipped in Tutorial: reward is the Trophy!) */}
+      {/* Post-Victory 1-of-16 Reward Picker Modal (skipped in Tutorial & Online) */}
       {match.winner === 'player' &&
         !match.isTutorial &&
         !match.isLocalPvp &&
+        !match.isOnline &&
         match.mode !== 'draft' &&
         showRewardPicker &&
         onClaimMatchReward && (
@@ -2735,24 +4479,73 @@ export const MatchScreen: React.FC<MatchScreenProps> = ({
       {match.winner &&
         finishedChronicle &&
         !showRewardPicker &&
-        !showTutorialTrophyModal && (
-          <ElGraficoModal
-            chronicle={finishedChronicle}
-            catalog={catalog}
-            photos={photos}
-            canClaimReward={
-              match.winner === 'player' &&
-              !match.isTutorial &&
-              !match.isLocalPvp &&
-              match.mode !== 'draft' &&
-              Boolean(onClaimMatchReward)
-            }
-            claimedRewardName={claimedRewardName}
-            onOpenRewardPicker={() => setShowRewardPicker(true)}
-            onRestartMatch={onRestartMatch}
-            onExitToMenu={onExitToMenu}
-          />
-        )}
+        !showTutorialTrophyModal && (() => {
+          const isOnlineMatch = Boolean(match.isOnline && onlineSession && onlineRoom);
+          const myRematchVoted = isOnlineMatch
+            ? bottomSide === 'player'
+              ? onlineRoom!.hostRematch
+              : onlineRoom!.guestRematch
+            : false;
+          const rivalRematchVoted = isOnlineMatch
+            ? bottomSide === 'player'
+              ? onlineRoom!.guestRematch
+              : onlineRoom!.hostRematch
+            : false;
+          const onlineRematchLabel = !isOnlineMatch
+            ? undefined
+            : myRematchVoted && rivalRematchVoted
+              ? '¡Iniciando revancha!'
+              : myRematchVoted
+                ? 'Revancha pedida (Esperando rival...)'
+                : rivalRematchVoted
+                  ? '¡Rival pidió Revancha! Aceptar'
+                  : 'Pedir Revancha Online';
+
+          return (
+            <ElGraficoModal
+              chronicle={finishedChronicle}
+              catalog={catalog}
+              photos={photos}
+              canClaimReward={
+                match.winner === 'player' &&
+                !match.isTutorial &&
+                !match.isLocalPvp &&
+                !match.isOnline &&
+                match.mode !== 'draft' &&
+                Boolean(onClaimMatchReward)
+              }
+              claimedRewardName={claimedRewardName}
+              coinBreakdown={coinBreakdown}
+              trackedProgress={trackedKioscoProgress}
+              claimableMilestonesCount={claimableMilestonesCount}
+              onOpenKiosco={onOpenKiosco}
+              onOpenRewardPicker={() => setShowRewardPicker(true)}
+              onRestartMatch={
+                isOnlineMatch && onlineSession
+                  ? () => {
+                      voteOnlineRematch(onlineSession.roomCode, onlineSession.uid).catch(
+                        (err) => {
+                          showToast(
+                            err instanceof Error
+                              ? err.message
+                              : 'No se pudo solicitar revancha.',
+                          );
+                        },
+                      );
+                    }
+                  : onRestartMatch
+              }
+              restartButtonLabel={onlineRematchLabel}
+              restartButtonDisabled={Boolean(isOnlineMatch && myRematchVoted)}
+              exitButtonLabel={
+                needsStarterDraftAfterTutorial
+                  ? 'Elegir mis 30 Cartas Iniciales'
+                  : undefined
+              }
+              onExitToMenu={onExitToMenu}
+            />
+          );
+        })()}
     </div>
   );
 };

@@ -36,9 +36,14 @@ export interface PitchTokenProps {
   isAllyTarget?: boolean;
   justSummoned?: boolean;
   animClass?: string;
+  lungeStyle?: React.CSSProperties;
   floatingBadge?: string | null;
   onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void;
   onPointerDown?: (e: React.PointerEvent<HTMLButtonElement>) => void;
+  onPointerMove?: (e: React.PointerEvent<HTMLButtonElement>) => void;
+  onPointerUp?: (e: React.PointerEvent<HTMLButtonElement>) => void;
+  onPointerCancel?: (e: React.PointerEvent<HTMLButtonElement>) => void;
+  onContextMenu?: (e: React.MouseEvent<HTMLButtonElement>) => void;
   onInspectHover?: () => void;
   ariaLabel?: string;
 }
@@ -89,9 +94,14 @@ export const PitchToken: React.FC<PitchTokenProps> = ({
   isAllyTarget = false,
   justSummoned = false,
   animClass = '',
+  lungeStyle,
   floatingBadge = null,
   onClick,
   onPointerDown,
+  onPointerMove,
+  onPointerUp,
+  onPointerCancel,
+  onContextMenu,
   onInspectHover,
   ariaLabel,
 }) => {
@@ -135,6 +145,7 @@ export const PitchToken: React.FC<PitchTokenProps> = ({
       data-unit-id={instanceId}
       data-effect={effect}
       data-can-attack={canAttack ? 'true' : 'false'}
+      style={lungeStyle}
       className={`relative flex flex-col items-center justify-center select-none ${animClass}`}
     >
       {/* Floating Combat Number / Buff Pop */}
@@ -149,8 +160,14 @@ export const PitchToken: React.FC<PitchTokenProps> = ({
       {/* Main Hearthstone Oval Minion Medallion */}
       <button
         type="button"
+        draggable={false}
+        onDragStart={(e) => e.preventDefault()}
         onClick={onClick}
         onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerCancel}
+        onContextMenu={onContextMenu}
         onMouseEnter={onInspectHover}
         onFocus={onInspectHover}
         aria-label={
@@ -159,7 +176,9 @@ export const PitchToken: React.FC<PitchTokenProps> = ({
             effect !== 'E0' ? `, ${effectInfo.name}` : ''
           }`
         }
-        className="relative w-[54px] h-[68px] desktop-tall:w-[78px] desktop-tall:h-[94px] xl:w-[90px] xl:h-[108px] transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400 group"
+        className={`relative w-[54px] h-[68px] desktop-tall:w-[78px] desktop-tall:h-[94px] xl:w-[90px] xl:h-[108px] transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400 group ${
+          canAttack ? 'touch-none' : ''
+        }`}
       >
         {/* One-shot Grito / Summon Activation Wave */}
         {justSummoned && effect !== 'E0' && (

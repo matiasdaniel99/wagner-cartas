@@ -1,0 +1,319 @@
+TEMPORADA: 1970–1999
+DIRECTOR TÉCNICO: Antonio Mohamed
+(Propuesta de poder del DT — no aprobado oficialmente):
+
+Nombre del poder: Empuje y corazon sabalero
+
+Descripción: Si controlas al menos dos futbolistas, todos tus futbolistas aliados ganan +1 Ataque durante tu turno y el DT recibe +1 Armadura.
+
+Costo de Aura: 2
+
+Duracion: 1 turno
+
+Restricciones: Se puede usar una sola vez por partida.
+
+1 Nombre: Jorge Fossati
+Posicion: Arquero
+Ataque: 1
+Defensa: 5
+Efecto: E5 - Grito +1 Defensa
+Costo del efecto: 1
+Calculo de Aura: 1 + 5 + 1 - 2 = 5
+AURA FINAL: 5
+
+2 Nombre: Dario Franco
+Posicion: Defensor central / Lateral
+Ataque: 2
+Defensa: 4
+Efecto: E1 - Provocar
+Costo del efecto: 1
+Calculo de Aura: 2 + 4 + 1 - 2 = 5
+AURA FINAL: 5
+
+3 Nombre: Daniel "Milonguita" Heredia
+Posicion: Enganche / Mediapunta
+Ataque: 6
+Defensa: 2
+Efecto: E3 - Robar una carta
+Costo del efecto: 2
+Calculo de Aura: 6 + 2 + 2 - 2 = 8
+AURA FINAL: 8
+
+4 Nombre: Marcelo Saralegui
+Posicion: Volante
+Ataque: 3
+Defensa: 3
+Efecto: E4 - Grito +1 Ataque
+Costo del efecto: 1
+Calculo de Aura: 3 + 3 + 1 - 2 = 5? -> AJUSTE PARA AURA 4: Ataque 2 + Defensa 3 + Efecto E4 (1) - 2 = 4.
+AURA FINAL: 4
+
+5 Nombre: Cristian "Pachi" Castillo
+Posicion: Mediocampista / Delantero
+Ataque: 4
+Defensa: 1
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 4 + 1 + 0 - 2 = 3
+AURA FINAL: 3
+
+6 Nombre: Carlos Morete
+Posicion: Delantero
+Ataque: 5
+Defensa: 1
+Efecto: E6 - Estertor
+Costo del efecto: 1
+Calculo de Aura: 5 + 1 + 1 - 2 = 5? -> AJUSTE PARA AURA 6: Ataque 5 + Defensa 2 + Efecto E6 (1) - 2 = 6.
+AURA FINAL: 6
+
+7 Nombre: Claudio "Turco" Garcia
+Posicion: Delantero / Mediapunta
+Ataque: 4
+Defensa: 1
+Efecto: E2 - Carga
+Costo del efecto: 2
+Calculo de Aura: 4 + 1 + 2 - 2 = 5? -> AJUSTE PARA AURA 4: Ataque 3 + Defensa 1 + Efecto E2 (2) - 2 = 4.
+AURA FINAL: 4
+
+8 Nombre: Pedro Pasculli
+Posicion: Centrodelantero
+Ataque: 5
+Defensa: 1
+Efecto: E2 - Carga
+Costo del efecto: 2
+Calculo de Aura: 5 + 1 + 2 - 2 = 6? -> AJUSTE PARA AURA 7: Ataque 6 + Defensa 1 + Efecto E2 (2) - 2 = 7.
+AURA FINAL: 7
+
+
+
+9 Nombre: Marcelo Goux
+Posicion: Defensor central
+Ataque: 2
+Defensa: 3
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 2 + 3 + 0 - 2 = 3
+AURA FINAL: 3
+
+10 Nombre: Ronald Raldes
+Posicion: Defensor central
+Ataque: 2
+Defensa: 4
+Efecto: E7 - Grito +2 Armadura al DT
+Costo del efecto: 2
+Calculo de Aura: 2 + 4 + 2 - 2 = 6
+AURA FINAL: 6
+
+11 Nombre: Ivan Moreno y Fabianesi
+Posicion: Volante por derecha
+Ataque: 3
+Defensa: 2
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 3 + 2 + 0 - 2 = 3
+AURA FINAL: 3
+
+12 Nombre: Giovanni Hernandez
+Posicion: Enganche
+Ataque: 4
+Defensa: 1
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 4 + 1 + 0 - 2 = 3? -> AJUSTE PARA AURA 2: Ataque 3 + Defensa 1 + Efecto E0 (0) - 2 = 2.
+AURA FINAL: 2
+
+13 Nombre: Ruben Ramirez "Tito"
+Posicion: Delantero
+Ataque: 3
+Defensa: 1
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 3 + 1 + 0 - 2 = 2
+AURA FINAL: 2
+
+14 Nombre: Ismael Blanco
+Posicion: Delantero
+Ataque: 4
+Defensa: 1
+Efecto: E4 - Grito +1 Ataque
+Costo del efecto: 1
+Calculo de Aura: 4 + 1 + 1 - 2 = 4
+AURA FINAL: 4
+
+15 Nombre: Nicolas Leguizamon
+Posicion: Delantero / Extremo
+Ataque: 3
+Defensa: 0
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 3 + 0 + 0 - 2 = 1
+AURA FINAL: 1
+
+RESUMEN FINAL DE AURA (1970–1999):
+Aura 1: 1 (Nicolas Leguizamon)
+Aura 2: 2 (Giovanni Hernandez, Ruben Ramirez "Tito")
+Aura 3: 3 (Cristian "Pachi" Castillo, Marcelo Goux, Ivan Moreno y Fabianesi)
+Aura 4: 3 (Marcelo Saralegui, Claudio "Turco" Garcia, Ismael Blanco)
+Aura 5: 2 (Jorge Fossati, Dario Franco)
+Aura 6: 2 (Carlos Morete, Ronald Raldes)
+Aura 7 o superior: 2 (Daniel "Milonguita" Heredia [8], Pedro Pasculli [7])
+TOTAL: 1 + 2 + 3 + 3 + 2 + 2 + 2 = 15
+
+TEMPORADA: 2000–2019
+DIRECTOR TÉCNICO: Eduardo Dominguez
+(Propuesta de poder del DT — no aprobado oficialmente):
+
+Nombre del poder: Identidad y copa sabalera
+
+Descripción: Si tenes en campo al menos un defensor o volante con Provocar o Grito +1 Defensa, todos tus futbolistas aliados ganan +1 Defensa hasta el proximo turno y el DT recibe +2 Armadura.
+
+Costo de Aura: 2
+
+Duracion: 1 turno
+
+Restricciones: Se puede usar una sola vez por partida.
+
+1 Nombre: Leonardo Burian
+Posicion: Arquero
+Ataque: 1
+Defensa: 5
+Efecto: E5 - Grito +1 Defensa
+Costo del efecto: 1
+Calculo de Aura: 1 + 5 + 1 - 2 = 5
+AURA FINAL: 5
+
+2 Nombre: Marcos Diaz
+Posicion: Arquero
+Ataque: 1
+Defensa: 4
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 1 + 4 + 0 - 2 = 3
+AURA FINAL: 3
+
+3 Nombre: Pablo Aguilar
+Posicion: Defensor central
+Ataque: 2
+Defensa: 4
+Efecto: E1 - Provocar
+Costo del efecto: 1
+Calculo de Aura: 2 + 4 + 1 - 2 = 5
+AURA FINAL: 5
+
+4 Nombre: German Conti
+Posicion: Defensor central
+Ataque: 2
+Defensa: 4
+Efecto: E6 - Estertor
+Costo del efecto: 1
+Calculo de Aura: 2 + 4 + 1 - 2 = 5? -> AJUSTE PARA AURA 4: Ataque 2 + Defensa 3 + Efecto E6 (1) - 2 = 4.
+AURA FINAL: 4
+
+5 Nombre: Emanuel Olivera
+Posicion: Defensor central
+Ataque: 2
+Defensa: 3
+Efecto: E1 - Provocar
+Costo del efecto: 1
+Calculo de Aura: 2 + 3 + 1 - 2 = 4
+AURA FINAL: 4
+
+6 Nombre: Guillermo Ortiz
+Posicion: Defensor central / Lateral
+Ataque: 2
+Defensa: 3
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 2 + 3 + 0 - 2 = 3
+AURA FINAL: 3
+
+7 Nombre: Alex Vigo
+Posicion: Lateral derecho
+Ataque: 3
+Defensa: 2
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 3 + 2 + 0 - 2 = 3
+AURA FINAL: 3
+
+8 Nombre: Gonzalo Escobar
+Posicion: Lateral / Volante zurdo
+Ataque: 2
+Defensa: 1
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 2 + 1 + 0 - 2 = 1
+AURA FINAL: 1
+
+9 Nombre: Matias Fritzler
+Posicion: Volante central
+Ataque: 2
+Defensa: 3
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 2 + 3 + 0 - 2 = 3? -> AJUSTE PARA AURA 2: Ataque 1 + Defensa 3 + Efecto E0 (0) - 2 = 2.
+AURA FINAL: 2
+
+10 Nombre: Fernando Zuqui
+Posicion: Volante mixto
+Ataque: 3
+Defensa: 1
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 3 + 1 + 0 - 2 = 2
+AURA FINAL: 2
+
+11 Nombre: Federico Lertora
+Posicion: Volante central
+Ataque: 3
+Defensa: 4
+Efecto: E7 - Grito +2 Armadura al DT
+Costo del efecto: 2
+Calculo de Aura: 3 + 4 + 2 - 2 = 7? -> AJUSTE PARA AURA 6: Ataque 2 + Defensa 4 + Efecto E7 (2) - 2 = 6.
+AURA FINAL: 6
+
+12 Nombre: Cristian Bernardi
+Posicion: Mediocampista / Extremo
+Ataque: 4
+Defensa: 2
+Efecto: E4 - Grito +1 Ataque
+Costo del efecto: 1
+Calculo de Aura: 4 + 2 + 1 - 2 = 5? -> AJUSTE PARA AURA 4: Ataque 3 + Defensa 2 + Efecto E4 (1) - 2 = 4.
+AURA FINAL: 4
+
+13 Nombre: Luis Miguel "Pulga" Rodriguez
+Posicion: Delantero / Mediapunta
+Ataque: 6
+Defensa: 2
+Efecto: E3 - Robar una carta
+Costo del efecto: 2
+Calculo de Aura: 6 + 2 + 2 - 2 = 8
+AURA FINAL: 8
+
+14 Nombre: Esteban "Bichi" Fuertes
+Posicion: Delantero
+Ataque: 6
+Defensa: 1
+Efecto: E2 - Carga
+Costo del efecto: 2
+Calculo de Aura: 6 + 1 + 2 - 2 = 7
+AURA FINAL: 7
+
+15 Nombre: Lucas Alario
+Posicion: Centrodelantero
+Ataque: 5
+Defensa: 2
+Efecto: E6 - Estertor
+Costo del efecto: 1
+Calculo de Aura: 5 + 2 + 1 - 2 = 6
+AURA FINAL: 6
+
+RESUMEN FINAL DE AURA (2000–2019):
+Aura 1: 1 (Gonzalo Escobar)
+Aura 2: 2 (Matias Fritzler, Fernando Zuqui)
+Aura 3: 3 (Marcos Diaz, Guillermo Ortiz, Alex Vigo)
+Aura 4: 3 (German Conti, Emanuel Olivera, Cristian Bernardi)
+Aura 5: 2 (Leonardo Burian, Pablo Aguilar)
+Aura 6: 2 (Federico Lertora, Lucas Alario)
+Aura 7 o superior: 2 (Luis Miguel "Pulga" Rodriguez [8], Esteban "Bichi" Fuertes [7])
+TOTAL: 1 + 2 + 3 + 3 + 2 + 2 + 2 = 15

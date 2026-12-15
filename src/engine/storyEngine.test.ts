@@ -66,10 +66,10 @@ test('Story narrative catalog covers all 40 briefings and all 5 multi-scene deca
     }
   }
 
-  for (const season of catalog.seasons) {
-    const briefing = getStoryBriefingForSeason(season.id);
-    assert.ok(briefing, `Missing briefing for ${season.id}`);
-    assert.ok(briefing.beats.length >= 4, `Briefing ${season.id} must have >= 4 scenes`);
+  for (const node of getOrderedStoryNodes(catalog)) {
+    const briefing = getStoryBriefingForSeason(node.seasonId);
+    assert.ok(briefing, `Missing briefing for ${node.seasonId}`);
+    assert.ok(briefing.beats.length >= 4, `Briefing ${node.seasonId} must have >= 4 scenes`);
     assert.ok(briefing.historicalFact.trim().length > 25);
     assert.ok(briefing.picardiaNote.trim().length > 20);
     assert.ok(briefing.featuredIcons.length >= 3);

@@ -7,10 +7,10 @@ import {
   getStadiumVisualProfile,
 } from './stadiumProfiles';
 
-test('Every one of the 8 clubs has a dedicated 3D stadium profile, distinct architecture, and matching theme', () => {
+test('Every club has a dedicated 3D stadium profile, distinct architecture, and matching theme', () => {
   const catalog = createDefaultCatalog();
-  assert.equal(catalog.clubs.length, 8);
-  assert.equal(ALL_STADIUM_CLUB_IDS.length, 8);
+  assert.ok(catalog.clubs.length >= 14);
+  assert.equal(catalog.clubs.length, ALL_STADIUM_CLUB_IDS.length);
 
   const seenStyles = new Set<string>();
 

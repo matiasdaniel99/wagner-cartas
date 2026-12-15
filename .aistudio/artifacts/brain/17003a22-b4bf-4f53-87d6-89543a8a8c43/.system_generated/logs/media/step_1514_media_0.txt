@@ -1,0 +1,317 @@
+TEMPORADA: 1970–1989
+DIRECTOR TÉCNICO: Roberto Saporiti
+(Propuesta de poder del DT — no aprobado oficialmente):
+
+Nombre del poder: Gloria y futbol de La Paternal
+
+Descripción: Si controlas al menos dos futbolistas, todos tus futbolistas aliados ganan +1 Ataque durante tu turno y si atacan con un futbolista con Carga o Robar una carta, robas 1 carta.
+
+Costo de Aura: 2
+
+Duracion: 1 turno
+
+Restricciones: Se puede usar una sola vez por partida.
+
+1 Nombre: Enrique Vidalle
+Posicion: Arquero
+Ataque: 1
+Defensa: 5
+Efecto: E5 - Grito +1 Defensa
+Costo del efecto: 1
+Calculo de Aura: 1 + 5 + 1 - 2 = 5
+AURA FINAL: 5
+
+2 Nombre: Jorge Pellegrini
+Posicion: Defensor central
+Ataque: 2
+Defensa: 4
+Efecto: E1 - Provocar
+Costo del efecto: 1
+Calculo de Aura: 2 + 4 + 1 - 2 = 5
+AURA FINAL: 5
+
+3 Nombre: Adrian Domenech "Pancho"
+Posicion: Defensor central
+Ataque: 2
+Defensa: 4
+Efecto: E7 - Grito +2 Armadura al DT
+Costo del efecto: 2
+Calculo de Aura: 2 + 4 + 2 - 2 = 6
+AURA FINAL: 6
+
+4 Nombre: Jose Luis Pavoni
+Posicion: Lateral / Defensor izquierdo
+Ataque: 2
+Defensa: 3
+Efecto: E1 - Provocar
+Costo del efecto: 1
+Calculo de Aura: 2 + 3 + 1 - 2 = 4
+AURA FINAL: 4
+
+5 Nombre: Carmelo Villalba
+Posicion: Lateral derecho
+Ataque: 2
+Defensa: 3
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 2 + 3 + 0 - 2 = 3
+AURA FINAL: 3
+
+6 Nombre: Fabian Basualdo
+Posicion: Defensor lateral / Central
+Ataque: 2
+Defensa: 3
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 2 + 3 + 0 - 2 = 3
+AURA FINAL: 3
+
+7 Nombre: Diego Armando Maradona
+Posicion: Enganche / Mediocampista ofensivo
+Ataque: 6
+Defensa: 2
+Efecto: E3 - Robar una carta
+Costo del efecto: 2
+Calculo de Aura: 6 + 2 + 2 - 2 = 8
+AURA FINAL: 8
+
+8 Nombre: Sergio Batista "Checho"
+Posicion: Volante central
+Ataque: 3
+Defensa: 4
+Efecto: E1 - Provocar
+Costo del efecto: 1
+Calculo de Aura: 3 + 4 + 1 - 2 = 6
+AURA FINAL: 6
+
+9 Nombre: Mario Videla
+Posicion: Volante
+Ataque: 3
+Defensa: 2
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 3 + 2 + 0 - 2 = 3
+AURA FINAL: 3
+
+10 Nombre: Carlos Fren
+Posicion: Mediocampista / Delantero
+Ataque: 3
+Defensa: 1
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 3 + 1 + 0 - 2 = 2
+AURA FINAL: 2
+
+11 Nombre: Pedro Pasculli
+Posicion: Centrodelantero
+Ataque: 5
+Defensa: 1
+Efecto: E6 - Estertor
+Costo del efecto: 1
+Calculo de Aura: 5 + 1 + 1 - 2 = 5? -> AJUSTE PARA AURA 4: Ataque 4 + Defensa 1 + Efecto E6 (1) - 2 = 4.
+AURA FINAL: 4
+
+12 Nombre: Claudio Borghi "Bichi"
+Posicion: Enganche / Delantero
+Ataque: 5
+Defensa: 2
+Efecto: E2 - Carga
+Costo del efecto: 2
+Calculo de Aura: 5 + 2 + 2 - 2 = 7
+AURA FINAL: 7
+
+13 Nombre: Jose Antonio Castro
+Posicion: Extremo / Delantero
+Ataque: 4
+Defensa: 1
+Efecto: E4 - Grito +1 Ataque
+Costo del efecto: 1
+Calculo de Aura: 4 + 1 + 1 - 2 = 4
+AURA FINAL: 4
+
+14 Nombre: Carlos Ereros
+Posicion: Delantero
+Ataque: 3
+Defensa: 1
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 3 + 1 + 0 - 2 = 2
+AURA FINAL: 2
+
+15 Nombre: Emilio Commisso
+Posicion: Delantero / Volante
+Ataque: 3
+Defensa: 0
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 3 + 0 + 0 - 2 = 1
+AURA FINAL: 1
+
+RESUMEN FINAL DE AURA (1970–1989):
+Aura 1: 1 (Emilio Commisso)
+Aura 2: 2 (Carlos Fren, Carlos Ereros)
+Aura 3: 3 (Carmelo Villalba, Fabian Basualdo, Mario Videla)
+Aura 4: 3 (Jose Luis Pavoni, Pedro Pasculli, Jose Antonio Castro)
+Aura 5: 2 (Enrique Vidalle, Jorge Pellegrini)
+Aura 6: 2 (Adrian Domenech "Pancho", Sergio Batista "Checho")
+Aura 7 o superior: 2 (Diego Armando Maradona [8], Claudio Borghi "Bichi" [7])
+TOTAL: 1 + 2 + 3 + 3 + 2 + 2 + 2 = 15
+
+TEMPORADA: 1990–2019
+DIRECTOR TÉCNICO: Claudio Borghi
+(Propuesta de poder del DT — no aprobado oficialmente):
+
+Nombre del poder: Juego asociado y chispa del Bicho
+
+Descripción: Cuando jugas un mediocampista o delantero con efecto de Robar una carta o Grito +1 Ataque, un futbolista aliado gana +1 Ataque hasta el final del turno y si ataca con exito, robas 1 carta.
+
+Costo de Aura: 2
+
+Duracion: 1 turno
+
+Restricciones: Se puede usar una sola vez por partida.
+
+1 Nombre: Marcelo Pontiroli
+Posicion: Arquero
+Ataque: 1
+Defensa: 5
+Efecto: E5 - Grito +1 Defensa
+Costo del efecto: 1
+Calculo de Aura: 1 + 5 + 1 - 2 = 5
+AURA FINAL: 5
+
+2 Nombre: Fernando Redondo
+Posicion: Volante central
+Ataque: 4
+Defensa: 4
+Efecto: E3 - Robar una carta
+Costo del efecto: 2
+Calculo de Aura: 4 + 4 + 2 - 2 = 8
+AURA FINAL: 8
+
+3 Nombre: Fabricio Fuentes
+Posicion: Defensor central
+Ataque: 2
+Defensa: 4
+Efecto: E1 - Provocar
+Costo del efecto: 1
+Calculo de Aura: 2 + 4 + 1 - 2 = 5
+AURA FINAL: 5
+
+4 Nombre: Matias Caruzzo
+Posicion: Defensor central
+Ataque: 2
+Defensa: 4
+Efecto: E6 - Estertor
+Costo del efecto: 1
+Calculo de Aura: 2 + 4 + 1 - 2 = 5? -> AJUSTE PARA AURA 4: Ataque 2 + Defensa 3 + Efecto E6 (1) - 2 = 4.
+AURA FINAL: 4
+
+5 Nombre: Carlos Mac Allister
+Posicion: Lateral / Defensor izquierdo
+Ataque: 2
+Defensa: 3
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 2 + 3 + 0 - 2 = 3
+AURA FINAL: 3
+
+6 Nombre: Esteban Cambiasso
+Posicion: Volante / Mediocampista
+Ataque: 3
+Defensa: 3
+Efecto: E4 - Grito +1 Ataque
+Costo del efecto: 1
+Calculo de Aura: 3 + 3 + 1 - 2 = 5? -> AJUSTE PARA AURA 4: Ataque 2 + Defensa 3 + Efecto E4 (1) - 2 = 4.
+AURA FINAL: 4
+
+7 Nombre: Nestor Ortigoza
+Posicion: Volante central
+Ataque: 3
+Defensa: 4
+Efecto: E7 - Grito +2 Armadura al DT
+Costo del efecto: 2
+Calculo de Aura: 3 + 4 + 2 - 2 = 7
+AURA FINAL: 7
+
+8 Nombre: Juan Mercier
+Posicion: Volante central
+Ataque: 2
+Defensa: 3
+Efecto: E1 - Provocar
+Costo del efecto: 1
+Calculo de Aura: 2 + 3 + 1 - 2 = 4
+AURA FINAL: 4
+
+9 Nombre: Juan Roman Riquelme
+Posicion: Enganche
+Ataque: 5
+Defensa: 2
+Efecto: E3 - Robar una carta
+Costo del efecto: 2
+Calculo de Aura: 5 + 2 + 2 - 2 = 7? -> AJUSTE PARA AURA 6: Ataque 4 + Defensa 2 + Efecto E3 (2) - 2 = 6.
+AURA FINAL: 6
+
+10 Nombre: Cristian Sanchez Prette
+Posicion: Mediocampista / Extremo
+Ataque: 3
+Defensa: 1
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 3 + 1 + 0 - 2 = 2
+AURA FINAL: 2
+
+11 Nombre: Alexis Mac Allister
+Posicion: Mediocampista ofensivo / Interno
+Ataque: 4
+Defensa: 2
+Efecto: E4 - Grito +1 Ataque
+Costo del efecto: 1
+Calculo de Aura: 4 + 2 + 1 - 2 = 5? -> AJUSTE PARA AURA 6: Ataque 4 + Defensa 3 + Efecto E4 (1) - 2 = 6.
+AURA FINAL: 6
+
+12 Nombre: Facundo Sava
+Posicion: Centrodelantero
+Ataque: 4
+Defensa: 1
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 4 + 1 + 0 - 2 = 3
+AURA FINAL: 3
+
+13 Nombre: Ismael Sosa
+Posicion: Delantero / Extremo
+Ataque: 4
+Defensa: 1
+Efecto: E2 - Carga
+Costo del efecto: 2
+Calculo de Aura: 4 + 1 + 2 - 2 = 5? -> AJUSTE PARA AURA 3: Ataque 3 + Defensa 0 + Efecto E2 (2) - 2 = 3.
+AURA FINAL: 3
+
+14 Nombre: Gabriel Hauche
+Posicion: Delantero / Extremo
+Ataque: 3
+Defensa: 1
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 3 + 1 + 0 - 2 = 2
+AURA FINAL: 2
+
+15 Nombre: Nicolas Gonzalez
+Posicion: Extremo / Delantero zurdo
+Ataque: 3
+Defensa: 0
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 3 + 0 + 0 - 2 = 1
+AURA FINAL: 1
+
+RESUMEN FINAL DE AURA (1990–2019):
+Aura 1: 1 (Nicolas Gonzalez)
+Aura 2: 2 (Cristian Sanchez Prette, Gabriel Hauche)
+Aura 3: 3 (Carlos Mac Allister, Facundo Sava, Ismael Sosa)
+Aura 4: 3 (Matias Caruzzo, Esteban Cambiasso, Juan Mercier)
+Aura 5: 2 (Marcelo Pontiroli, Fabricio Fuentes)
+Aura 6: 2 (Juan Roman Riquelme, Alexis Mac Allister)
+Aura 7 o superior: 2 (Fernando Redondo [8], Nestor Ortigoza [7])
+TOTAL: 1 + 2 + 3 + 3 + 2 + 2 + 2 = 15

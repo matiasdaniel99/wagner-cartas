@@ -54,6 +54,7 @@ interface OnboardingWizardProps {
     avatarDataUrl?: string;
     draftedCardIds?: string[];
     draftedCoachId?: string;
+    isQuickStart?: boolean;
   }) => void;
   onResetProfile: (profileId: string) => void;
   onCancelToMenu?: () => void;
@@ -243,6 +244,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       avatarDataUrl,
       draftedCardIds: quick.cardTemplateIds,
       draftedCoachId: quick.coach.id,
+      isQuickStart: true,
     });
   };
 

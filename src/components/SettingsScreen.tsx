@@ -6,7 +6,9 @@ import {
   HeartHandshake,
   KeyRound,
   LockKeyhole,
+  Music,
   RotateCcw,
+  SkipForward,
   Upload,
   Volume2,
   VolumeX,
@@ -14,6 +16,12 @@ import {
 import { WAGNER_COMMUNITY } from '../data/communityLinks';
 import { FullBackupPayload, GameSettings, Profile } from '../types/game';
 import { getWagnerTheme } from '../utils/clubTheme';
+import {
+  DEFAULT_MENU_MUSIC_VOLUME,
+  MENU_MUSIC_TRACKS,
+  MenuMusicSnapshot,
+  menuMusicPlayer,
+} from '../utils/menuMusic';
 import {
   downloadStandaloneGameHtml,
   getStandaloneFilename,
@@ -59,7 +67,12 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [downloadingHtml, setDownloadingHtml] = useState(false);
+  const [musicSnapshot, setMusicSnapshot] = useState<MenuMusicSnapshot>(() =>
+    menuMusicPlayer.getSnapshot(),
+  );
   const theme = getWagnerTheme();
+
+  React.useEffect(() => menuMusicPlayer.subscribe(setMusicSnapshot), []);
 
   const runningLocally = isRunningFromLocalFile();
 
@@ -205,36 +218,208 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </div>
         </section>
 
-        {/* Audio Toggle */}
-        <section className="obsidian-panel rounded-2xl p-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            {settings.soundEnabled ? (
-              <Volume2 className="w-6 h-6 text-amber-400" />
-            ) : (
-              <VolumeX className="w-6 h-6 text-zinc-500" />
-            )}
-            <div>
-              <h2 className="font-display text-xl font-bold text-white">
-                Efectos de Sonido
-              </h2>
-              <p className="text-xs text-zinc-400">
-                Audio en invocaciones, duelos, goles y cambios de turno
-              </p>
+        {/* Audio Toggle & Stadium Ambient Volume */}
+        <section className="obsidian-panel rounded-2xl p-6 space-y-5">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              {settings.soundEnabled ? (
+                <Volume2 className="w-6 h-6 text-amber-400" />
+              ) : (
+                <VolumeX className="w-6 h-6 text-zinc-500" />
+              )}
+              <div>
+                <h2 className="font-display text-xl font-bold text-white">
+                  Efectos de Sonido
+                </h2>
+                <p className="text-xs text-zinc-400">
+                  Cartas, choques, habilidades, pitazos y festejos de gol
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              data-testid="settings-sound-toggle"
+              onClick={() =>
+                onUpdateSettings({ ...settings, soundEnabled: !settings.soundEnabled })
+              }
+              className={`px-5 py-2.5 rounded-lg text-sm font-bold cursor-pointer ${
+                settings.soundEnabled
+                  ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                  : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-300'
+              }`}
+            >
+              {settings.soundEnabled ? 'Activado' : 'Silenciado'}
+            </button>
+          </div>
+
+          <div className="pt-4 border-t border-white/10 space-y-3">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <h3 className="text-sm font-bold text-amber-200">
+                  Ambiente Continuo de Tribuna
+                </h3>
+                <p className="text-xs text-zinc-400">
+                  Murmullo real de estadio de fondo durante los partidos
+                </p>
+              </div>
+              <button
+                type="button"
+                data-testid="ambient-toggle-btn"
+                disabled={!settings.soundEnabled}
+                onClick={() =>
+                  onUpdateSettings({
+                    ...settings,
+                    ambientEnabled: !(settings.ambientEnabled ?? true),
+                  })
+                }
+                className={`px-4 py-2 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-45 ${
+                  (settings.ambientEnabled ?? true) && settings.soundEnabled
+                    ? 'bg-amber-500 hover:bg-amber-400 text-stone-950'
+                    : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-300'
+                }`}
+              >
+                {(settings.ambientEnabled ?? true) ? 'Encendido' : 'Apagado'}
+              </button>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <label
+                htmlFor="ambient-volume-slider"
+                className="text-xs font-semibold text-zinc-300 whitespace-nowrap"
+              >
+                Volumen de cancha:
+              </label>
+              <input
+                id="ambient-volume-slider"
+                data-testid="ambient-volume-slider"
+                type="range"
+                min={0}
+                max={100}
+                step={5}
+                disabled={!settings.soundEnabled || !(settings.ambientEnabled ?? true)}
+                value={Math.round((settings.ambientVolume ?? 0.45) * 100)}
+                onChange={(e) => {
+                  const pct = Number(e.target.value);
+                  void onUpdateSettings({
+                    ...settings,
+                    ambientVolume: Math.max(0, Math.min(1, pct / 100)),
+                  });
+                }}
+                className="flex-1 accent-amber-400 cursor-pointer disabled:opacity-40"
+              />
+              <span
+                data-testid="ambient-volume-value"
+                className="w-11 text-right font-mono text-xs font-bold text-amber-300 tabular-nums"
+              >
+                {Math.round((settings.ambientVolume ?? 0.45) * 100)}%
+              </span>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() =>
-              onUpdateSettings({ ...settings, soundEnabled: !settings.soundEnabled })
-            }
-            className={`px-5 py-2.5 rounded-lg text-sm font-bold cursor-pointer ${
-              settings.soundEnabled
-                ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
-                : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-300'
-            }`}
-          >
-            {settings.soundEnabled ? 'Activado' : 'Silenciado'}
-          </button>
+
+          <div className="pt-4 border-t border-white/10 space-y-3">
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-2.5">
+                <Music className="w-5 h-5 text-amber-400 shrink-0" />
+                <div>
+                  <h3 className="text-sm font-bold text-amber-200">
+                    Música de Menús ({MENU_MUSIC_TRACKS.length} temas en loop)
+                  </h3>
+                  <p className="text-xs text-zinc-400">
+                    Canciones argentinas de fondo mientras navegás por los menús (se pausan en partido)
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                data-testid="settings-menu-music-toggle"
+                disabled={!settings.soundEnabled}
+                onClick={() =>
+                  onUpdateSettings({
+                    ...settings,
+                    menuMusicEnabled: !(settings.menuMusicEnabled ?? true),
+                  })
+                }
+                className={`px-4 py-2 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-45 ${
+                  (settings.menuMusicEnabled ?? true) && settings.soundEnabled
+                    ? 'bg-amber-500 hover:bg-amber-400 text-stone-950'
+                    : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-300'
+                }`}
+              >
+                {(settings.menuMusicEnabled ?? true) ? 'Encendida' : 'Apagada'}
+              </button>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <label
+                htmlFor="menu-music-volume-slider"
+                className="text-xs font-semibold text-zinc-300 whitespace-nowrap"
+              >
+                Volumen de música:
+              </label>
+              <input
+                id="menu-music-volume-slider"
+                data-testid="menu-music-volume-slider"
+                type="range"
+                min={0}
+                max={100}
+                step={5}
+                disabled={!settings.soundEnabled || !(settings.menuMusicEnabled ?? true)}
+                value={Math.round(
+                  (settings.menuMusicVolume ?? DEFAULT_MENU_MUSIC_VOLUME) * 100,
+                )}
+                onChange={(e) => {
+                  const pct = Number(e.target.value);
+                  void onUpdateSettings({
+                    ...settings,
+                    menuMusicVolume: Math.max(0, Math.min(1, pct / 100)),
+                  });
+                }}
+                className="flex-1 accent-amber-400 cursor-pointer disabled:opacity-40"
+              />
+              <span
+                data-testid="menu-music-volume-value"
+                className="w-11 text-right font-mono text-xs font-bold text-amber-300 tabular-nums"
+              >
+                {Math.round(
+                  (settings.menuMusicVolume ?? DEFAULT_MENU_MUSIC_VOLUME) * 100,
+                )}
+                %
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <label
+                htmlFor="menu-music-track-select"
+                className="text-xs font-semibold text-zinc-300"
+              >
+                Tema en reproducción:
+              </label>
+              <select
+                id="menu-music-track-select"
+                data-testid="menu-music-track-select"
+                disabled={!settings.soundEnabled || !(settings.menuMusicEnabled ?? true)}
+                value={musicSnapshot.trackIndex}
+                onChange={(e) => menuMusicPlayer.selectTrack(Number(e.target.value))}
+                className="flex-1 min-w-[200px] px-3 py-1.5 rounded-lg bg-zinc-900 border border-white/15 text-xs text-white focus:outline-none focus:border-amber-400 disabled:opacity-45"
+              >
+                {MENU_MUSIC_TRACKS.map((track, idx) => (
+                  <option key={track.id} value={idx}>
+                    {idx + 1}. {track.title}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                data-testid="settings-menu-music-next-btn"
+                disabled={!settings.soundEnabled || !(settings.menuMusicEnabled ?? true)}
+                onClick={() => menuMusicPlayer.nextTrack()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-amber-400/40 text-amber-200 text-xs font-semibold cursor-pointer disabled:opacity-45"
+              >
+                <SkipForward className="w-3.5 h-3.5" />
+                Siguiente tema
+              </button>
+            </div>
+          </div>
         </section>
 
         {/* Comunidad, Contacto y Apoyo */}

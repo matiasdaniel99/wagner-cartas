@@ -40,7 +40,14 @@ export function validateStoryNarrativeCatalog(catalog: CatalogData): {
   missingSeasonIds: string[];
   extraSeasonIds: string[];
 } {
-  const catalogSeasonIds = new Set(catalog.seasons.map((s) => s.id));
+  const storyClubIds = new Set(
+    catalog.clubs.filter((c) => !c.towerOnly).map((c) => c.id),
+  );
+  const catalogSeasonIds = new Set(
+    catalog.seasons
+      .filter((s) => storyClubIds.has(s.clubId))
+      .map((s) => s.id),
+  );
   const briefingSeasonIds = new Set(ALL_STORY_CLUB_BRIEFINGS.map((b) => b.seasonId));
 
   const missingSeasonIds = Array.from(catalogSeasonIds).filter(

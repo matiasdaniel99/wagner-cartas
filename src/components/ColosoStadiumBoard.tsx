@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import type { MatchTensionLevel } from '../engine/matchTension';
 import { mountColosoStadium, StadiumController } from '../three/colosoStadiumScene';
 import { getStadiumVisualProfile } from '../three/stadiumProfiles';
 import { soundFx } from '../utils/soundFx';
@@ -7,6 +8,8 @@ interface ColosoStadiumBoardProps {
   stadiumClubId?: string;
   goalFlashSide?: 'player' | 'ai' | null;
   goalShotEvent?: { id: number; side: 'player' | 'ai' } | null;
+  tensionLevel?: MatchTensionLevel;
+  flashEventId?: number;
   soundEnabled?: boolean;
 }
 
@@ -14,6 +17,8 @@ export const ColosoStadiumBoard: React.FC<ColosoStadiumBoardProps> = ({
   stadiumClubId = 'nob',
   goalFlashSide = null,
   goalShotEvent = null,
+  tensionLevel = 'calm',
+  flashEventId = 0,
   soundEnabled = true,
 }) => {
   const profile = getStadiumVisualProfile(stadiumClubId);
@@ -29,6 +34,7 @@ export const ColosoStadiumBoard: React.FC<ColosoStadiumBoardProps> = ({
     if (!container) return;
 
     const controller = mountColosoStadium(container, { clubId: stadiumClubId });
+    controller.setTensionLevel(tensionLevel);
     controllerRef.current = controller;
 
     const onResize = () => controller.resize();
@@ -47,6 +53,15 @@ export const ColosoStadiumBoard: React.FC<ColosoStadiumBoardProps> = ({
   useEffect(() => {
     controllerRef.current?.setFloodlights(floodlightsBoost);
   }, [floodlightsBoost]);
+
+  useEffect(() => {
+    controllerRef.current?.setTensionLevel(tensionLevel);
+  }, [tensionLevel]);
+
+  useEffect(() => {
+    if (!flashEventId) return;
+    controllerRef.current?.triggerCameraFlashes(14);
+  }, [flashEventId]);
 
   useEffect(() => {
     if (!goalShotEvent) return;
@@ -72,6 +87,7 @@ export const ColosoStadiumBoard: React.FC<ColosoStadiumBoardProps> = ({
       data-testid="coloso-3d-stadium"
       data-stadium-club={stadiumClubId}
       data-stadium-style={profile.architectureStyle}
+      data-tension-level={tensionLevel}
       data-smoke-active={smokeActive ? 'true' : 'false'}
       data-alentar-count={cheerCount}
       data-goal-celebration-id={goalShotEvent?.id ?? 0}

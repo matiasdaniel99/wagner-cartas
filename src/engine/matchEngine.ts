@@ -9,6 +9,12 @@ import {
   PlayerCardTemplate,
   StoryDifficulty,
 } from '../types/game';
+import {
+  findAnyCoach,
+  findAnyPlayableCard,
+  isSummoningSpell,
+} from '../data/kioscoCatalog';
+import { EFFECT_CATALOG } from '../data/effectCatalog';
 
 export const STARTING_GOL_POINTS = 30;
 export const STARTING_AURA = 1;
@@ -157,7 +163,7 @@ export function buildDeckFrom30Ids(
 
 export function getEffectiveAttack(unit: MatchUnit): number {
   return clamp(
-    unit.baseAttack + unit.tempAttackMod,
+    unit.baseAttack + unit.tempAttackMod + (unit.persistentAttackBuff ?? 0),
     MIN_EFFECTIVE_STAT,
     MAX_EFFECTIVE_STAT,
   );
@@ -242,11 +248,11 @@ export function createInitialMatch(params: {
   const rivalSeason = catalog.seasons.find((s) => s.id === rivalSeasonId);
 
   const playerCoach: Coach =
-    (playerCoachId && catalog.coaches.find((c) => c.id === playerCoachId)) ||
+    (playerCoachId && findAnyCoach(catalog, playerCoachId)) ||
     catalog.coaches.find((c) => c.id === playerSeason?.coachId) ||
     catalog.coaches[0];
   const rivalCoach: Coach =
-    (rivalCoachId && catalog.coaches.find((c) => c.id === rivalCoachId)) ||
+    (rivalCoachId && findAnyCoach(catalog, rivalCoachId)) ||
     catalog.coaches.find((c) => c.id === rivalSeason?.coachId) ||
     catalog.coaches[1] ||
     catalog.coaches[0];
@@ -404,6 +410,7 @@ export function replaceOpeningHandCards(
     nextState,
     side,
     `${participant.name} reemplazó ${uniqueIndices.length} carta${uniqueIndices.length === 1 ? '' : 's'} en la mano inicial.`,
+    { actionKind: 'system' },
   );
 }
 
@@ -411,12 +418,15 @@ function appendLog(
   state: MatchState,
   side: 'player' | 'ai' | 'system',
   message: string,
+  meta?: { actionKind?: MatchState['combatLog'][number]['actionKind']; templateId?: string },
 ): MatchState {
   const entry = {
     id: nextUid('log'),
     turn: state.turnNumber,
     side,
     message,
+    ...(meta?.actionKind ? { actionKind: meta.actionKind } : {}),
+    ...(meta?.templateId ? { templateId: meta.templateId } : {}),
   };
   return {
     ...state,
@@ -501,9 +511,10 @@ function checkMatchEnd(state: MatchState): MatchState {
       ...state,
       winner: 'player',
       phase: 'victory',
-      endReason: state.isLocalPvp
-        ? `¡Victoria de ${state.player.name}! Derribó los 30 puntos de Gol de ${state.ai.name}.`
-        : `${victoryPrefix} Derribaste los 30 puntos de Gol del rival.`,
+      endReason:
+        state.isLocalPvp || state.isOnline
+          ? `¡Victoria de ${state.player.name}! Derribó los 30 puntos de Gol de ${state.ai.name}.`
+          : `${victoryPrefix} Derribaste los 30 puntos de Gol del rival.`,
     };
   }
   if (state.player.golPoints <= 0) {
@@ -511,9 +522,10 @@ function checkMatchEnd(state: MatchState): MatchState {
       ...state,
       winner: 'ai',
       phase: 'defeat',
-      endReason: state.isLocalPvp
-        ? `¡Victoria de ${state.ai.name}! Derribó los 30 puntos de Gol de ${state.player.name}.`
-        : 'El rival alcanzó tus 30 puntos de Gol.',
+      endReason:
+        state.isLocalPvp || state.isOnline
+          ? `¡Victoria de ${state.ai.name}! Derribó los 30 puntos de Gol de ${state.player.name}.`
+          : 'El rival alcanzó tus 30 puntos de Gol.',
     };
   }
   if (state.turnNumber > state.maxTurns) {
@@ -554,30 +566,583 @@ export function playCardFromHand(
   rng: RngFn = Math.random,
 ): {
   state: MatchState;
-  needsTarget?: 'E4' | 'E5';
+  needsTarget?: 'E4' | 'E5' | 'SPELL_ALLY' | 'SPELL_ENEMY';
   summonedUnitId?: string;
+  castSpellTemplateId?: string;
   error?: string;
 } {
   if (state.winner) return { state, error: 'La partida ya finalizó.' };
   if (state.activeSide !== side) return { state, error: 'No es tu turno.' };
 
   const actor = side === 'player' ? state.player : state.ai;
+  const rivalSide: 'player' | 'ai' = side === 'player' ? 'ai' : 'player';
+  const rival = state[rivalSide];
   const handCard = actor.hand[handIndex];
   if (!handCard) return { state, error: 'Carta inexistente en mano.' };
 
-  const template = catalog.players.find((p) => p.id === handCard.templateId);
-  if (!template) return { state, error: 'Plantilla de futbolista no encontrada.' };
+  const template = findAnyPlayableCard(catalog, handCard.templateId);
+  if (!template) return { state, error: 'Plantilla de carta no encontrada.' };
 
   if (actor.aura < template.aura) {
     return { state, error: `Aura insuficiente (requiere ${template.aura}).` };
   }
+
+  // Spell resolution (instant spells go to graveyard; summoning spells enter pitch with stats)
+  if (template.cardKind === 'hechizo') {
+    const spell = template.spellEffect ?? {
+      kind: 'gain_armor',
+      value: 2,
+    };
+    const summonsSelf = isSummoningSpell(template);
+    if (summonsSelf && actor.pitch.length >= MAX_PITCH_SIZE) {
+      return { state, error: 'La cancha ya tiene el máximo de 7 futbolistas.' };
+    }
+
+    const needsAllyTarget =
+      spell.requiresTarget === 'ally' || spell.kind === 'buff_ally';
+    const needsEnemyTarget =
+      spell.requiresTarget === 'enemy' ||
+      spell.kind === 'damage_enemy_unit' ||
+      spell.kind === 'silence_enemy_unit' ||
+      spell.kind === 'bounce_enemy_unit' ||
+      spell.kind === 'debuff_enemy_attack';
+
+    if (needsAllyTarget && actor.pitch.length === 0) {
+      return {
+        state,
+        error: 'Necesitás al menos un futbolista propio en cancha para lanzar este hechizo.',
+      };
+    }
+    if (needsEnemyTarget && rival.pitch.length === 0) {
+      return {
+        state,
+        error: 'No hay un futbolista rival en cancha para recibir este hechizo.',
+      };
+    }
+
+    if ((side === 'player' || state.isLocalPvp || state.isOnline) && !targetAllyInstanceId) {
+      if (needsAllyTarget) {
+        return {
+          state: {
+            ...state,
+            phase: 'targeting_spell_ally',
+            pendingCardTarget: {
+              handIndex,
+              templateId: template.id,
+              effect: 'SPELL_ALLY',
+            },
+          },
+          needsTarget: 'SPELL_ALLY',
+        };
+      }
+      if (needsEnemyTarget) {
+        return {
+          state: {
+            ...state,
+            phase: 'targeting_spell_enemy',
+            pendingCardTarget: {
+              handIndex,
+              templateId: template.id,
+              effect: 'SPELL_ENEMY',
+            },
+          },
+          needsTarget: 'SPELL_ENEMY',
+        };
+      }
+    }
+
+    let nextActor: MatchParticipant = {
+      ...actor,
+      aura: actor.aura - template.aura,
+      hand: actor.hand.filter((_, idx) => idx !== handIndex),
+      graveyardCount: summonsSelf ? actor.graveyardCount : actor.graveyardCount + 1,
+    };
+    let nextRival: MatchParticipant = { ...rival };
+    let extraLog = '';
+    let damageToEnemyDt = 0;
+
+    switch (spell.kind) {
+      case 'heal_gol': {
+        const before = nextActor.golPoints;
+        nextActor.golPoints = Math.min(nextActor.maxGolPoints, before + spell.value);
+        const healed = nextActor.golPoints - before;
+        const bonusDraw = Math.max(0, Math.floor(spell.secondaryValue ?? 0));
+        let drawn = 0;
+        for (let i = 0; i < bonusDraw; i += 1) {
+          const drawRes = drawCardForParticipant(nextActor);
+          nextActor = drawRes.participant;
+          if (!drawRes.emptyDeck && !drawRes.burned) drawn += 1;
+        }
+        extraLog = ` Recupera +${healed} Gol.${
+          bonusDraw > 0 ? ` Roba ${drawn} carta${drawn === 1 ? '' : 's'} extra.` : ''
+        }`;
+        break;
+      }
+      case 'gain_armor': {
+        nextActor.armor += spell.value;
+        const bonusDraw = Math.max(0, Math.floor(spell.secondaryValue ?? 0));
+        let drawn = 0;
+        for (let i = 0; i < bonusDraw; i += 1) {
+          const drawRes = drawCardForParticipant(nextActor);
+          nextActor = drawRes.participant;
+          if (!drawRes.emptyDeck && !drawRes.burned) drawn += 1;
+        }
+        extraLog = ` +${spell.value} Armadura al DT (${nextActor.armor} total).${
+          bonusDraw > 0 ? ` Roba ${drawn} carta${drawn === 1 ? '' : 's'}.` : ''
+        }`;
+        break;
+      }
+      case 'buff_ally': {
+        const resolvedId =
+          targetAllyInstanceId ??
+          nextActor.pitch[Math.floor(rng() * nextActor.pitch.length)].instanceId;
+        const atkBoost = spell.value;
+        const defBoost = spell.secondaryValue ?? 0;
+        nextActor = {
+          ...nextActor,
+          pitch: nextActor.pitch.map((u) =>
+            u.instanceId === resolvedId
+              ? {
+                  ...u,
+                  persistentAttackBuff: (u.persistentAttackBuff ?? 0) + atkBoost,
+                  persistentDefenseBuff: (u.persistentDefenseBuff ?? 0) + defBoost,
+                }
+              : u,
+          ),
+        };
+        const targetName =
+          nextActor.pitch.find((u) => u.instanceId === resolvedId)?.name ?? 'aliado';
+        extraLog = ` ${targetName} recibe +${atkBoost} ATQ${
+          defBoost > 0 ? ` y +${defBoost} DEF` : ''
+        } fijo${defBoost > 0 ? 's' : ''}.`;
+        break;
+      }
+      case 'buff_all_allies': {
+        const atkBoost = spell.value;
+        const defBoost = spell.secondaryValue ?? 0;
+        const otherAlliesCount = nextActor.pitch.length;
+        nextActor = {
+          ...nextActor,
+          pitch: nextActor.pitch.map((u) => ({
+            ...u,
+            persistentAttackBuff: (u.persistentAttackBuff ?? 0) + atkBoost,
+            persistentDefenseBuff: (u.persistentDefenseBuff ?? 0) + defBoost,
+          })),
+        };
+        extraLog =
+          otherAlliesCount > 0
+            ? ` ${otherAlliesCount} compañero${
+                otherAlliesCount === 1 ? '' : 's'
+              } en cancha gana${otherAlliesCount === 1 ? '' : 'n'} +${atkBoost} ATQ${
+                defBoost > 0 ? ` y +${defBoost} DEF` : ''
+              } fijo${defBoost > 0 ? 's' : ''}.`
+            : ` Sin otros compañeros en cancha para potenciar.`;
+        break;
+      }
+      case 'damage_enemy_unit': {
+        const resolvedId =
+          targetAllyInstanceId ??
+          nextRival.pitch[Math.floor(rng() * nextRival.pitch.length)].instanceId;
+        const victimName =
+          nextRival.pitch.find((u) => u.instanceId === resolvedId)?.name ?? 'rival';
+        nextRival = {
+          ...nextRival,
+          pitch: nextRival.pitch.map((u) =>
+            u.instanceId === resolvedId
+              ? { ...u, damageTaken: u.damageTaken + spell.value }
+              : u,
+          ),
+        };
+        const bonusDraw = Math.max(0, Math.floor(spell.secondaryValue ?? 0));
+        let drawn = 0;
+        for (let i = 0; i < bonusDraw; i += 1) {
+          const drawRes = drawCardForParticipant(nextActor);
+          nextActor = drawRes.participant;
+          if (!drawRes.emptyDeck && !drawRes.burned) drawn += 1;
+        }
+        extraLog = ` Inflige ${spell.value} de daño a ${victimName}.${
+          bonusDraw > 0 ? ` Roba ${drawn} carta${drawn === 1 ? '' : 's'}.` : ''
+        }`;
+        break;
+      }
+      case 'damage_all_units': {
+        const dmg = Math.max(1, Math.floor(spell.value));
+        nextActor = {
+          ...nextActor,
+          pitch: nextActor.pitch.map((u) => ({
+            ...u,
+            damageTaken: u.damageTaken + dmg,
+          })),
+        };
+        nextRival = {
+          ...nextRival,
+          pitch: nextRival.pitch.map((u) => ({
+            ...u,
+            damageTaken: u.damageTaken + dmg,
+          })),
+        };
+        const affected = nextActor.pitch.length + nextRival.pitch.length;
+        extraLog =
+          affected > 0
+            ? ` Inflige ${dmg} de daño a los ${affected} futbolistas en cancha (propios y rivales).`
+            : ` Barrida global de ${dmg} de daño (sin futbolistas en cancha).`;
+        break;
+      }
+      case 'damage_rival_dt': {
+        nextRival = applyDamageToParticipant(nextRival, spell.value);
+        damageToEnemyDt = spell.value;
+        extraLog = ` Impacto directo de ${spell.value} Gol sobre ${nextRival.name}.`;
+        break;
+      }
+      case 'draw_cards': {
+        const count = Math.max(1, Math.floor(spell.value));
+        let drawn = 0;
+        for (let i = 0; i < count; i += 1) {
+          const drawRes = drawCardForParticipant(nextActor);
+          nextActor = drawRes.participant;
+          if (!drawRes.emptyDeck && !drawRes.burned) drawn += 1;
+        }
+        extraLog = ` Roba ${drawn} carta${drawn === 1 ? '' : 's'}.`;
+        break;
+      }
+      case 'destroy_high_attack_units': {
+        const threshold = Math.max(1, Math.floor(spell.value));
+        let destroyed = 0;
+        nextActor = {
+          ...nextActor,
+          pitch: nextActor.pitch.map((u) => {
+            if (getEffectiveAttack(u) >= threshold) {
+              destroyed += 1;
+              return {
+                ...u,
+                damageTaken: Math.max(u.damageTaken, getMaxEffectiveDefense(u)),
+              };
+            }
+            return u;
+          }),
+        };
+        nextRival = {
+          ...nextRival,
+          pitch: nextRival.pitch.map((u) => {
+            if (getEffectiveAttack(u) >= threshold) {
+              destroyed += 1;
+              return {
+                ...u,
+                damageTaken: Math.max(u.damageTaken, getMaxEffectiveDefense(u)),
+              };
+            }
+            return u;
+          }),
+        };
+        extraLog =
+          destroyed > 0
+            ? ` Destruye ${destroyed} carta${
+                destroyed === 1 ? '' : 's'
+              } en cancha con ${threshold}+ ATQ.`
+            : ` Ninguna carta en cancha tenía ${threshold}+ ATQ.`;
+        break;
+      }
+      case 'drain_gol': {
+        const dmg = Math.max(0, Math.floor(spell.value));
+        const healAmt = Math.max(0, Math.floor(spell.secondaryValue ?? 0));
+        nextRival = applyDamageToParticipant(nextRival, dmg);
+        damageToEnemyDt = dmg;
+        const beforeGol = nextActor.golPoints;
+        nextActor.golPoints = Math.min(nextActor.maxGolPoints, beforeGol + healAmt);
+        const healed = nextActor.golPoints - beforeGol;
+        extraLog = ` Inflige ${dmg} de daño directo a ${nextRival.name} y restaura +${healed} Gol.`;
+        break;
+      }
+      case 'grant_aura_coin': {
+        const coinCount = Math.max(1, Math.floor(spell.value));
+        let added = 0;
+        for (let i = 0; i < coinCount; i += 1) {
+          if (nextActor.hand.length < MAX_HAND_SIZE) {
+            nextActor = {
+              ...nextActor,
+              hand: [
+                ...nextActor.hand,
+                {
+                  handCardId: nextUid('hand-coin'),
+                  templateId: 'token-moneda-paty',
+                },
+              ],
+            };
+            added += 1;
+          }
+        }
+        extraLog =
+          added > 0
+            ? ` Suma ${added} Moneda de Paty (0 Aura: +1 Aura) a la mano.`
+            : ` Mano llena (${MAX_HAND_SIZE}), sin espacio para la Moneda.`;
+        break;
+      }
+      case 'gain_temp_aura': {
+        const bonusAura = Math.max(1, Math.floor(spell.value));
+        nextActor = {
+          ...nextActor,
+          aura: nextActor.aura + bonusAura,
+        };
+        extraLog = ` Otorga +${bonusAura} Aura extra este turno (${nextActor.aura}/${nextActor.maxAura}).`;
+        break;
+      }
+      case 'damage_all_enemies': {
+        const dmg = Math.max(1, Math.floor(spell.value));
+        nextRival = {
+          ...nextRival,
+          pitch: nextRival.pitch.map((u) => ({
+            ...u,
+            damageTaken: u.damageTaken + dmg,
+          })),
+        };
+        const healAmt = Math.max(0, Math.floor(spell.secondaryValue ?? 0));
+        let healed = 0;
+        if (healAmt > 0) {
+          const beforeGol = nextActor.golPoints;
+          nextActor.golPoints = Math.min(nextActor.maxGolPoints, beforeGol + healAmt);
+          healed = nextActor.golPoints - beforeGol;
+        }
+        extraLog = ` Inflige ${dmg} de daño a los ${nextRival.pitch.length} futbolistas rivales.${
+          healAmt > 0 ? ` Restaura +${healed} Gol.` : ''
+        }`;
+        break;
+      }
+      case 'destroy_high_attack_enemy': {
+        const threshold = Math.max(1, Math.floor(spell.value));
+        const targets = nextRival.pitch.filter((u) => getEffectiveAttack(u) >= threshold);
+        if (targets.length > 0) {
+          const strongest = [...targets].sort(
+            (a, b) => getEffectiveAttack(b) - getEffectiveAttack(a),
+          )[0];
+          nextRival = {
+            ...nextRival,
+            pitch: nextRival.pitch.map((u) =>
+              u.instanceId === strongest.instanceId
+                ? {
+                    ...u,
+                    damageTaken: Math.max(u.damageTaken, getMaxEffectiveDefense(u)),
+                  }
+                : u,
+            ),
+          };
+          extraLog = ` Expulsa a ${strongest.name} (${getEffectiveAttack(strongest)} ATQ).`;
+        } else {
+          extraLog = ` Sin rivales con ${threshold}+ ATQ en cancha.`;
+        }
+        break;
+      }
+      case 'silence_enemy_unit': {
+        const resolvedId =
+          targetAllyInstanceId ??
+          nextRival.pitch[Math.floor(rng() * nextRival.pitch.length)]?.instanceId;
+        const targetName =
+          nextRival.pitch.find((u) => u.instanceId === resolvedId)?.name ?? 'rival';
+        if (resolvedId) {
+          nextRival = {
+            ...nextRival,
+            pitch: nextRival.pitch.map((u) =>
+              u.instanceId === resolvedId
+                ? {
+                    ...u,
+                    effect: 'E0',
+                    effectDescription: EFFECT_CATALOG.E0.description,
+                  }
+                : u,
+            ),
+          };
+        }
+        const bonusDraw = Math.max(0, Math.floor(spell.secondaryValue ?? 0));
+        let drawn = 0;
+        for (let i = 0; i < bonusDraw; i += 1) {
+          const drawRes = drawCardForParticipant(nextActor);
+          nextActor = drawRes.participant;
+          if (!drawRes.emptyDeck && !drawRes.burned) drawn += 1;
+        }
+        extraLog = resolvedId
+          ? ` Anula la habilidad especial de ${targetName}.${
+              bonusDraw > 0 ? ` Roba ${drawn} carta${drawn === 1 ? '' : 's'}.` : ''
+            }`
+          : bonusDraw > 0
+            ? ` Roba ${drawn} carta${drawn === 1 ? '' : 's'}.`
+            : ' Sin rival para silenciar.';
+        break;
+      }
+      case 'bounce_enemy_unit': {
+        const resolvedId =
+          targetAllyInstanceId ??
+          nextRival.pitch[Math.floor(rng() * nextRival.pitch.length)]?.instanceId;
+        const bounced = resolvedId
+          ? nextRival.pitch.find((u) => u.instanceId === resolvedId)
+          : undefined;
+        if (bounced) {
+          const canReturnToHand = nextRival.hand.length < MAX_HAND_SIZE;
+          const nextHand = canReturnToHand
+            ? [
+                ...nextRival.hand,
+                {
+                  handCardId: nextUid('hand-bounce'),
+                  templateId: bounced.templateId,
+                },
+              ]
+            : nextRival.hand;
+          nextRival = {
+            ...nextRival,
+            pitch: nextRival.pitch.filter((u) => u.instanceId !== resolvedId),
+            hand: nextHand,
+          };
+          extraLog = canReturnToHand
+            ? ` Devuelve a ${bounced.name} a la mano rival.`
+            : ` Saca a ${bounced.name} de la cancha (mano llena).`;
+        }
+        break;
+      }
+      case 'debuff_enemy_attack': {
+        const resolvedId =
+          targetAllyInstanceId ??
+          nextRival.pitch[Math.floor(rng() * nextRival.pitch.length)]?.instanceId;
+        const debuffAmt = Math.max(1, Math.floor(spell.value));
+        const targetName =
+          nextRival.pitch.find((u) => u.instanceId === resolvedId)?.name ?? 'rival';
+        if (resolvedId) {
+          nextRival = {
+            ...nextRival,
+            pitch: nextRival.pitch.map((u) =>
+              u.instanceId === resolvedId
+                ? {
+                    ...u,
+                    persistentAttackBuff: (u.persistentAttackBuff ?? 0) - debuffAmt,
+                  }
+                : u,
+            ),
+          };
+        }
+        const bonusDraw = Math.max(0, Math.floor(spell.secondaryValue ?? 0));
+        let drawn = 0;
+        for (let i = 0; i < bonusDraw; i += 1) {
+          const drawRes = drawCardForParticipant(nextActor);
+          nextActor = drawRes.participant;
+          if (!drawRes.emptyDeck && !drawRes.burned) drawn += 1;
+        }
+        extraLog = resolvedId
+          ? ` Reduce -${debuffAmt} ATQ fijo a ${targetName}.${
+              bonusDraw > 0 ? ` Roba ${drawn} carta${drawn === 1 ? '' : 's'}.` : ''
+            }`
+          : bonusDraw > 0
+            ? ` Roba ${drawn} carta${drawn === 1 ? '' : 's'}.`
+            : ' Sin rival en cancha.';
+        break;
+      }
+      case 'summon_juvenil': {
+        const jAtk = Math.max(1, Math.floor(spell.value));
+        const jDef = Math.max(1, Math.floor(spell.secondaryValue ?? spell.value));
+        const maxRoom = summonsSelf ? MAX_PITCH_SIZE - 1 : MAX_PITCH_SIZE;
+        if (nextActor.pitch.length < maxRoom) {
+          const juvenilUnit: MatchUnit = {
+            instanceId: nextUid('unit-juv'),
+            templateId: template.id,
+            clubId: 'hechizos',
+            name: 'Juvenil del Semillero',
+            position: 'Cantera',
+            baseAura: 2,
+            baseAttack: jAtk,
+            baseDefense: jDef,
+            tempAttackMod: 0,
+            tempDefenseMod: 0,
+            persistentAttackBuff: 0,
+            persistentDefenseBuff: 0,
+            damageTaken: 0,
+            effect: 'E0',
+            effectDescription: EFFECT_CATALOG.E0.description,
+            rarity: 'comun',
+            summonedTurn: state.turnNumber,
+            hasAttackedThisTurn: false,
+          };
+          nextActor = {
+            ...nextActor,
+            pitch: [...nextActor.pitch, juvenilUnit],
+          };
+          extraLog = ` Convoca un Juvenil del Semillero (${jAtk}/${jDef}).`;
+        } else {
+          extraLog = ` Cancha completa para sumar al Juvenil.`;
+        }
+        break;
+      }
+    }
+
+    let summonedUnitId: string | undefined;
+    if (summonsSelf) {
+      const summonedSpellUnit: MatchUnit = {
+        instanceId: nextUid('unit'),
+        templateId: template.id,
+        clubId: template.clubId === 'hechizos' ? 'hechizos' : actor.clubId,
+        name: template.name,
+        position: template.position,
+        baseAura: template.aura,
+        baseAttack: template.attack,
+        baseDefense: template.defense,
+        tempAttackMod: 0,
+        tempDefenseMod: 0,
+        persistentAttackBuff: 0,
+        persistentDefenseBuff: 0,
+        damageTaken: 0,
+        effect: template.effect,
+        effectDescription: template.effectDescription,
+        rarity: template.rarity,
+        photoId: template.photoId,
+        summonedTurn: state.turnNumber,
+        hasAttackedThisTurn: false,
+      };
+      nextActor = {
+        ...nextActor,
+        pitch: [...nextActor.pitch, summonedSpellUnit],
+      };
+      summonedUnitId = summonedSpellUnit.instanceId;
+      extraLog += ` Queda en cancha (${template.attack}/${template.defense}).`;
+    }
+
+    let nextState: MatchState = {
+      ...state,
+      phase: side === 'player' || state.isLocalPvp || state.isOnline ? 'playing' : state.phase,
+      pendingCardTarget: null,
+      [side]: nextActor,
+      [rivalSide]: nextRival,
+      cardsPlayedCount:
+        side === 'player' ? state.cardsPlayedCount + 1 : state.cardsPlayedCount,
+      aiCardsPlayedCount:
+        side === 'ai'
+          ? (state.aiCardsPlayedCount ?? 0) + 1
+          : state.aiCardsPlayedCount ?? 0,
+      damageDealtToRival:
+        side === 'player'
+          ? state.damageDealtToRival + damageToEnemyDt
+          : state.damageDealtToRival,
+      damageDealtToPlayer:
+        side === 'ai'
+          ? (state.damageDealtToPlayer ?? 0) + damageToEnemyDt
+          : state.damageDealtToPlayer ?? 0,
+    };
+
+    nextState = appendLog(
+      nextState,
+      side,
+      `${actor.name} jugó el hechizo "${template.name}" (Aura ${template.aura}).${extraLog}`,
+      { actionKind: 'spell', templateId: template.id },
+    );
+    nextState = cleanupDeadUnitsAndResolveEstertor(nextState, rng);
+    return {
+      state: checkMatchEnd(nextState),
+      summonedUnitId,
+      castSpellTemplateId: template.id,
+    };
+  }
+
   if (actor.pitch.length >= MAX_PITCH_SIZE) {
     return { state, error: 'La cancha ya tiene el máximo de 7 futbolistas.' };
   }
 
   // Interactive targeting for E4 / E5 when active human player already has allies on pitch
   if (
-    (side === 'player' || state.isLocalPvp) &&
+    (side === 'player' || state.isLocalPvp || state.isOnline) &&
     (template.effect === 'E4' || template.effect === 'E5') &&
     actor.pitch.length > 0 &&
     !targetAllyInstanceId
@@ -607,6 +1172,7 @@ export function playCardFromHand(
     baseDefense: template.defense,
     tempAttackMod: 0,
     tempDefenseMod: 0,
+    persistentAttackBuff: 0,
     persistentDefenseBuff: 0,
     damageTaken: 0,
     effect: template.effect,
@@ -674,7 +1240,7 @@ export function playCardFromHand(
 
   let nextState: MatchState = {
     ...state,
-    phase: side === 'player' || state.isLocalPvp ? 'playing' : state.phase,
+    phase: side === 'player' || state.isLocalPvp || state.isOnline ? 'playing' : state.phase,
     pendingCardTarget: null,
     [side]: updatedActor,
     cardsPlayedCount:
@@ -689,6 +1255,7 @@ export function playCardFromHand(
     nextState,
     side,
     `${actor.name} convocó a ${template.name} (${template.attack}/${template.defense}, Aura ${template.aura}).${extraLog}`,
+    { actionKind: 'summon', templateId: template.id },
   );
 
   return { state: nextState, summonedUnitId: summonedUnit.instanceId };
@@ -738,6 +1305,7 @@ function cleanupDeadUnitsAndResolveEstertor(
         nextState,
         deadSide,
         `${unit.name} salió lesionado/expulsado de la cancha.`,
+        { actionKind: 'duel', templateId: unit.templateId },
       );
 
       if (unit.effect === 'E6') {
@@ -759,6 +1327,7 @@ function cleanupDeadUnitsAndResolveEstertor(
             nextState,
             deadSide,
             `Estertor de ${unit.name}: inflige 1 daño a ${victim.name}.`,
+            { actionKind: 'duel', templateId: unit.templateId },
           );
         } else {
           nextState = {
@@ -769,6 +1338,7 @@ function cleanupDeadUnitsAndResolveEstertor(
             nextState,
             deadSide,
             `Estertor de ${unit.name}: inflige 1 daño directo al DT rival.`,
+            { actionKind: 'gol', templateId: unit.templateId },
           );
         }
       }
@@ -833,7 +1403,7 @@ export function resolveAttack(
     const prevScorers = nextState.playerGoalsByTemplate ?? {};
     const prevEntry = prevScorers[attacker.templateId];
     const updatedScorers =
-      attackerSide === 'player' || nextState.isLocalPvp
+      attackerSide === 'player' || nextState.isLocalPvp || nextState.isOnline
         ? {
             ...prevScorers,
             [attacker.templateId]: {
@@ -868,6 +1438,7 @@ export function resolveAttack(
       nextState,
       attackerSide,
       `¡Remate directo! ${attacker.name} convierte ${atkPower} de daño sobre ${defenderActor.name}.`,
+      { actionKind: 'gol', templateId: attacker.templateId },
     );
     return { state: checkMatchEnd(nextState), damageDealt: atkPower };
   }
@@ -901,6 +1472,7 @@ export function resolveAttack(
     nextState,
     attackerSide,
     `Duelo en cancha: ${attacker.name} (${atkPower} ATQ) choca con ${defenderUnit.name} (${defCounterAttack} ATQ).`,
+    { actionKind: 'duel', templateId: attacker.templateId },
   );
 
   nextState = cleanupDeadUnitsAndResolveEstertor(nextState, rng);
@@ -937,7 +1509,7 @@ export function activateCoachArmor(
 
   let nextState: MatchState = {
     ...state,
-    phase: side === 'player' || state.isLocalPvp ? 'playing' : state.phase,
+    phase: side === 'player' || state.isLocalPvp || state.isOnline ? 'playing' : state.phase,
     pendingCardTarget: null,
     [side]: nextActor,
   };
@@ -946,6 +1518,7 @@ export function activateCoachArmor(
     nextState,
     side,
     `${actor.coach.name} ordenó +1 Armadura al DT (${nextActor.armor} total).`,
+    { actionKind: 'coach' },
   );
 
   return { state: nextState };
@@ -982,7 +1555,7 @@ export function activateCoachAttack(
 
   const validTargets = getValidAttackTargets(rival);
 
-  if ((side === 'player' || state.isLocalPvp) && !targetId) {
+  if ((side === 'player' || state.isLocalPvp || state.isOnline) && !targetId) {
     return {
       state: {
         ...state,
@@ -1011,7 +1584,7 @@ export function activateCoachAttack(
     const updatedRival = applyDamageToParticipant(rival, 1);
     let nextState: MatchState = {
       ...state,
-      phase: side === 'player' || state.isLocalPvp ? 'playing' : state.phase,
+      phase: side === 'player' || state.isLocalPvp || state.isOnline ? 'playing' : state.phase,
       pendingCardTarget: null,
       [side]: nextActor,
       [rivalSide]: updatedRival,
@@ -1032,6 +1605,7 @@ export function activateCoachAttack(
       nextState,
       side,
       `¡Remate del DT! ${actor.coach.name} convierte 1 de daño sobre ${rival.name}.`,
+      { actionKind: 'gol' },
     );
     return {
       state: checkMatchEnd(nextState),
@@ -1054,7 +1628,7 @@ export function activateCoachAttack(
 
   let nextState: MatchState = {
     ...state,
-    phase: side === 'player' || state.isLocalPvp ? 'playing' : state.phase,
+    phase: side === 'player' || state.isLocalPvp || state.isOnline ? 'playing' : state.phase,
     pendingCardTarget: null,
     [side]: nextActor,
     [rivalSide]: updatedRival,
@@ -1064,6 +1638,7 @@ export function activateCoachAttack(
     nextState,
     side,
     `Ataque del DT: ${actor.coach.name} inflige 1 daño a ${targetUnit.name}.`,
+    { actionKind: 'coach' },
   );
   nextState = cleanupDeadUnitsAndResolveEstertor(nextState, rng);
   return {
@@ -1113,7 +1688,6 @@ export function endTurn(state: MatchState): MatchState {
       ...u,
       tempAttackMod: 0,
       tempDefenseMod: 0,
-      persistentDefenseBuff: 0,
       hasAttackedThisTurn: false,
     })),
   };
@@ -1124,7 +1698,7 @@ export function endTurn(state: MatchState): MatchState {
     ...state,
     turnNumber: nextTurnNumber,
     activeSide: nextSide,
-    phase: nextSide === 'player' || state.isLocalPvp ? 'playing' : 'ai_thinking',
+    phase: nextSide === 'player' || state.isLocalPvp || state.isOnline ? 'playing' : 'ai_thinking',
     pendingCardTarget: null,
     [endingSide]: cleanedEndingActor,
     [nextSide]: drawRes.participant,
@@ -1134,6 +1708,7 @@ export function endTurn(state: MatchState): MatchState {
     nextState,
     nextSide,
     `Turno ${nextTurnNumber}/${state.maxTurns} — Turno de ${drawRes.participant.name} (${nextMaxAura} Aura).`,
+    { actionKind: 'system' },
   );
 
   return checkMatchEnd(nextState);
@@ -1278,9 +1853,24 @@ export function computeNextAiAction(
     const playable = state.ai.hand
       .map((card, index) => ({
         index,
-        template: catalog.players.find((p) => p.id === card.templateId),
+        template: findAnyPlayableCard(catalog, card.templateId),
       }))
-      .filter((item) => item.template && item.template.aura <= state.ai.aura);
+      .filter((item) => {
+        if (!item.template || item.template.aura > state.ai.aura) return false;
+        if (item.template.cardKind !== 'hechizo') return true;
+        if (!isSummoningSpell(item.template)) return false;
+        const se = item.template.spellEffect;
+        const needsAlly = se?.requiresTarget === 'ally' || se?.kind === 'buff_ally';
+        const needsEnemy =
+          se?.requiresTarget === 'enemy' ||
+          se?.kind === 'damage_enemy_unit' ||
+          se?.kind === 'silence_enemy_unit' ||
+          se?.kind === 'bounce_enemy_unit' ||
+          se?.kind === 'debuff_enemy_attack';
+        if (needsAlly && state.ai.pitch.length === 0) return false;
+        if (needsEnemy && state.player.pitch.length === 0) return false;
+        return true;
+      });
 
     if (playable.length > 0) {
       let chosen = playable[0];

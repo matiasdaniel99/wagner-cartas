@@ -50,6 +50,42 @@ import {
   VELEZ_PLAYERS,
   VELEZ_SEASONS,
 } from './velezCatalog';
+import {
+  ARGENTINOS_CLUB,
+  ARGENTINOS_COACHES,
+  ARGENTINOS_PLAYERS,
+  ARGENTINOS_SEASONS,
+} from './argentinosCatalog';
+import {
+  BANFIELD_CLUB,
+  BANFIELD_COACHES,
+  BANFIELD_PLAYERS,
+  BANFIELD_SEASONS,
+} from './banfieldCatalog';
+import {
+  COLON_CLUB,
+  COLON_COACHES,
+  COLON_PLAYERS,
+  COLON_SEASONS,
+} from './colonCatalog';
+import {
+  HURACAN_CLUB,
+  HURACAN_COACHES,
+  HURACAN_PLAYERS,
+  HURACAN_SEASONS,
+} from './huracanCatalog';
+import {
+  LANUS_CLUB,
+  LANUS_COACHES,
+  LANUS_PLAYERS,
+  LANUS_SEASONS,
+} from './lanusCatalog';
+import {
+  SAN_LORENZO_CLUB,
+  SAN_LORENZO_COACHES,
+  SAN_LORENZO_PLAYERS,
+  SAN_LORENZO_SEASONS,
+} from './sanLorenzoCatalog';
 
 import {
   AURA_BUDGET_BY_COST,
@@ -63,6 +99,7 @@ import {
   NEWELLS_COACH_BIOGRAPHIES,
   NEWELLS_PLAYER_BIOGRAPHIES,
 } from './newellsBiographies';
+import { DEFAULT_KIOSCO_CARDS } from './kioscoCatalog';
 
 export {
   AURA_BUDGET_BY_COST,
@@ -353,7 +390,7 @@ export const NEWELLS_PLAYERS: PlayerCardTemplate[] = RAW_PLAYERS.map((seed) => {
 
 export function createDefaultCatalog(): CatalogData {
   return {
-    version: 12,
+    version: 24,
     clubs: [
       structuredClone(NEWELLS_CLUB),
       structuredClone(ROSARIO_CENTRAL_CLUB),
@@ -363,6 +400,12 @@ export function createDefaultCatalog(): CatalogData {
       structuredClone(RACING_CLUB),
       structuredClone(ESTUDIANTES_CLUB),
       structuredClone(VELEZ_CLUB),
+      structuredClone(ARGENTINOS_CLUB),
+      structuredClone(BANFIELD_CLUB),
+      structuredClone(COLON_CLUB),
+      structuredClone(HURACAN_CLUB),
+      structuredClone(LANUS_CLUB),
+      structuredClone(SAN_LORENZO_CLUB),
     ],
     seasons: [
       ...structuredClone(NEWELLS_SEASONS),
@@ -373,6 +416,12 @@ export function createDefaultCatalog(): CatalogData {
       ...structuredClone(RACING_SEASONS),
       ...structuredClone(ESTUDIANTES_SEASONS),
       ...structuredClone(VELEZ_SEASONS),
+      ...structuredClone(ARGENTINOS_SEASONS),
+      ...structuredClone(BANFIELD_SEASONS),
+      ...structuredClone(COLON_SEASONS),
+      ...structuredClone(HURACAN_SEASONS),
+      ...structuredClone(LANUS_SEASONS),
+      ...structuredClone(SAN_LORENZO_SEASONS),
     ],
     coaches: [
       ...structuredClone(NEWELLS_COACHES),
@@ -383,6 +432,12 @@ export function createDefaultCatalog(): CatalogData {
       ...structuredClone(RACING_COACHES),
       ...structuredClone(ESTUDIANTES_COACHES),
       ...structuredClone(VELEZ_COACHES),
+      ...structuredClone(ARGENTINOS_COACHES),
+      ...structuredClone(BANFIELD_COACHES),
+      ...structuredClone(COLON_COACHES),
+      ...structuredClone(HURACAN_COACHES),
+      ...structuredClone(LANUS_COACHES),
+      ...structuredClone(SAN_LORENZO_COACHES),
     ],
     players: [
       ...structuredClone(NEWELLS_PLAYERS),
@@ -393,6 +448,13 @@ export function createDefaultCatalog(): CatalogData {
       ...structuredClone(RACING_PLAYERS),
       ...structuredClone(ESTUDIANTES_PLAYERS),
       ...structuredClone(VELEZ_PLAYERS),
+      ...structuredClone(ARGENTINOS_PLAYERS),
+      ...structuredClone(BANFIELD_PLAYERS),
+      ...structuredClone(COLON_PLAYERS),
+      ...structuredClone(HURACAN_PLAYERS),
+      ...structuredClone(LANUS_PLAYERS),
+      ...structuredClone(SAN_LORENZO_PLAYERS),
     ],
+    kioscoCards: structuredClone(DEFAULT_KIOSCO_CARDS),
   };
 }

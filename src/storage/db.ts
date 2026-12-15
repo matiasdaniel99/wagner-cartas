@@ -1,6 +1,10 @@
 import { BUNDLED_PORTRAITS } from '../data/bundledPortraits';
 import { createDefaultCatalog, STANDARD_COACH_POWER } from '../data/newellsCatalog';
 import {
+  createInitialKioscoProgress,
+  normalizeKioscoProgress,
+} from '../engine/kioscoEngine';
+import {
   CatalogData,
   Coach,
   FullBackupPayload,
@@ -23,6 +27,10 @@ const STORE_MATCHES = 'active_matches';
 export const DEFAULT_SETTINGS: GameSettings = {
   editorPassword: '1903',
   soundEnabled: true,
+  ambientEnabled: true,
+  ambientVolume: 0.45,
+  menuMusicEnabled: true,
+  menuMusicVolume: 0.35,
   schemaVersion: 1,
   activeProfileId: null,
 };
@@ -161,6 +169,45 @@ function mergeCatalogWithDefaults(saved: CatalogData | undefined): CatalogData {
     shouldRefreshDefaultEntities ? defaultCoachIds : undefined,
   ).map(normalizeCoachPowers);
 
+  const defaultKioscoById = new Map(
+    (defaults.kioscoCards ?? []).map((c) => [c.id, c]),
+  );
+
+  const normalizedSavedKiosco = (saved.kioscoCards ?? []).map((card) => {
+    const base = defaultKioscoById.get(card.id);
+    const normalizedCard =
+      card.clubId === 'arg' || card.seasonId === 'kiosco-arg'
+        ? {
+            ...card,
+            clubId: 'otros',
+            seasonId: 'kiosco-otros',
+            numberInSeason:
+              card.id === 'kiosco-arg-maradona-86' ? 1 : card.numberInSeason,
+          }
+        : card;
+    if (base?.displayClubId && !normalizedCard.displayClubId) {
+      return {
+        ...normalizedCard,
+        displayClubId: base.displayClubId,
+      };
+    }
+    return normalizedCard;
+  });
+
+  const mergedKioscoCards = mergeById(
+    defaults.kioscoCards ?? [],
+    normalizedSavedKiosco,
+    shouldRefreshDefaultEntities
+      ? new Set((defaults.kioscoCards ?? []).map((c) => c.id))
+      : undefined,
+  ).map((card) => {
+    const savedCard = normalizedSavedKiosco.find((s) => s.id === card.id);
+    if (savedCard?.audioId && !card.audioId) {
+      return { ...card, audioId: savedCard.audioId };
+    }
+    return card;
+  });
+
   return {
     version: Math.max(defaults.version, savedVersion),
     clubs: mergeById(defaults.clubs, saved.clubs ?? []),
@@ -171,6 +218,7 @@ function mergeCatalogWithDefaults(saved: CatalogData | undefined): CatalogData {
       saved.players ?? [],
       shouldRefreshDefaultEntities ? defaultPlayerIds : undefined,
     ),
+    kioscoCards: mergedKioscoCards,
   };
 }
 
@@ -214,6 +262,7 @@ function normalizeLoadedProfile(p: Profile, catalog: CatalogData): Profile {
       decks: existingDecks,
       storyCampaign: normalizedStory,
       chronicles: p.chronicles ?? [],
+      kiosco: normalizeKioscoProgress(p.kiosco),
     };
   }
 
@@ -251,6 +300,7 @@ function normalizeLoadedProfile(p: Profile, catalog: CatalogData): Profile {
     favoriteScope: p.favoriteScope ?? p.clubId ?? 'all',
     storyCampaign: normalizedStory,
     chronicles: p.chronicles ?? [],
+    kiosco: normalizeKioscoProgress(p.kiosco),
   };
 }
 
@@ -422,7 +472,7 @@ export async function exportFullBackup(): Promise<FullBackupPayload> {
   }
   const cleanCustomPhotos: Record<string, string> = {};
   for (const [k, v] of Object.entries(sanitizeStoredPhotos(customPhotos))) {
-    if (v.startsWith('data:image/')) {
+    if (v.startsWith('data:image/') || v.startsWith('data:audio/')) {
       cleanCustomPhotos[k] = v;
     }
   }
@@ -464,10 +514,13 @@ export async function importFullBackup(payload: FullBackupPayload): Promise<{
     await saveProfile(normalizeLoadedProfile(p, mergedCatalog));
   }
 
-  // Restore photos
+  // Restore photos & custom Kiosco audio clips
   const photos = payload.photos ?? {};
   for (const [photoId, dataUrl] of Object.entries(photos)) {
-    if (typeof dataUrl === 'string' && dataUrl.startsWith('data:image/')) {
+    if (
+      typeof dataUrl === 'string' &&
+      (dataUrl.startsWith('data:image/') || dataUrl.startsWith('data:audio/'))
+    ) {
       await savePhoto(photoId, dataUrl);
     }
   }
@@ -547,5 +600,6 @@ export function createStarterProfile(params: {
     },
     matchHistory: [],
     chronicles: [],
+    kiosco: createInitialKioscoProgress(),
   };
 }

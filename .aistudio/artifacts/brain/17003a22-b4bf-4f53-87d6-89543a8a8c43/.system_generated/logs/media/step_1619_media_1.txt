@@ -1,0 +1,355 @@
+TEMPORADA: 1980–2009
+DIRECTOR TÉCNICO: Guillermo Barros Schelotto
+(Propuesta de poder del DT — no aprobado oficialmente):
+
+Nombre del poder: Vertigo y transicion granate
+
+Descripción: Si controlas al menos dos futbolistas, todos tus futbolistas aliados ganan +1 Ataque durante tu turno y si atacan con un futbolista con Carga o Robar una carta, robas 1 carta.
+
+Costo de Aura: 2
+
+Duracion: 1 turno
+
+Restricciones: Se puede usar una sola vez por partida.
+
+1 Nombre: Carlos Bossio
+Posicion: Arquero
+Ataque: 1
+Defensa: 5
+Efecto: E5 - Grito +1 Defensa
+Costo del efecto: 1
+Calculo de Aura: 1 + 5 + 1 - 2 = 5
+AURA FINAL: 5
+
+2 Nombre: Rodolfo Graieb
+Posicion: Lateral / Defensor
+Ataque: 2
+Defensa: 3
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 2 + 3 + 0 - 2 = 3
+AURA FINAL: 3
+
+3 Nombre: Gustavo Siviero
+Posicion: Defensor central
+Ataque: 2
+Defensa: 4
+Efecto: E1 - Provocar
+Costo del efecto: 1
+Calculo de Aura: 2 + 4 + 1 - 2 = 5? -> AJUSTE PARA AURA 4: Ataque 2 + Defensa 3 + Efecto E1 (1) - 2 = 4.
+AURA FINAL: 4
+
+4 Nombre: Mauricio Pellegrino
+Posicion: Defensor central
+Ataque: 2
+Defensa: 4
+Efecto: E5 - Grito +1 Defensa
+Costo del efecto: 1
+Calculo de Aura: 2 + 4 + 1 - 2 = 5? -> AJUSTE PARA AURA 6: Ataque 3 + Defensa 4 + Efecto E5 (1) - 2 = 6.
+AURA FINAL: 6
+
+5 Nombre: Maximiliano Velazquez
+Posicion: Lateral izquierdo
+Ataque: 2
+Defensa: 4
+Efecto: E7 - Grito +2 Armadura al DT
+Costo del efecto: 2
+Calculo de Aura: 2 + 4 + 2 - 2 = 6
+AURA FINAL: 6
+
+6 Nombre: Ariel Ibagaza "Cano"
+Posicion: Enganche
+Ataque: 5
+Defensa: 2
+Efecto: E3 - Robar una carta
+Costo del efecto: 2
+Calculo de Aura: 5 + 2 + 2 - 2 = 7
+AURA FINAL: 7
+
+7 Nombre: Sebastian Salomon
+Posicion: Volante
+Ataque: 2
+Defensa: 2
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 2 + 2 + 0 - 2 = 2
+AURA FINAL: 2
+
+8 Nombre: Agustin Pelletieri
+Posicion: Volante central
+Ataque: 2
+Defensa: 4
+Efecto: E1 - Provocar
+Costo del efecto: 1
+Calculo de Aura: 2 + 4 + 1 - 2 = 5
+AURA FINAL: 5
+
+9 Nombre: Eduardo Salvio "Toto"
+Posicion: Volante / Extremo
+Ataque: 4
+Defensa: 1
+Efecto: E2 - Carga
+Costo del efecto: 2
+Calculo de Aura: 4 + 1 + 2 - 2 = 5? -> AJUSTE PARA AURA 4: Ataque 3 + Defensa 1 + Efecto E2 (2) - 2 = 4.
+AURA FINAL: 4
+
+10 Nombre: Diego Valeri
+Posicion: Enganche
+Ataque: 5
+Defensa: 2
+Efecto: E3 - Robar una carta
+Costo del efecto: 2
+Calculo de Aura: 5 + 2 + 2 - 2 = 7
+AURA FINAL: 7
+
+11 Nombre: Hugo Morales
+Posicion: Mediapunta / Delantero
+Ataque: 4
+Defensa: 1
+Efecto: E4 - Grito +1 Ataque
+Costo del efecto: 1
+Calculo de Aura: 4 + 1 + 1 - 2 = 4
+AURA FINAL: 4
+
+12 Nombre: Ariel Lopez
+Posicion: Centrodelantero
+Ataque: 4
+Defensa: 1
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 4 + 1 + 0 - 2 = 3
+AURA FINAL: 3
+
+13 Nombre: Rodrigo Lopez
+Posicion: Delantero
+Ataque: 3
+Defensa: 1
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 3 + 1 + 0 - 2 = 2
+AURA FINAL: 2
+
+14 Nombre: Santiago Silva
+Posicion: Centrodelantero
+Ataque: 3
+Defensa: 0
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 3 + 0 + 0 - 2 = 1
+AURA FINAL: 1
+
+15 Nombre: Silvio Romero
+Posicion: Delantero
+Ataque: 4
+Defensa: 1
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 4 + 1 + 0 - 2 = 3
+AURA FINAL: 3
+
+RESUMEN DE AURA (1980–2009):
+Aura 1: 1 (Santiago Silva)
+Aura 2: 2 (Sebastian Salomon, Rodrigo Lopez)
+Aura 3: 3 (Rodolfo Graieb, Ariel Lopez, Silvio Romero)
+Aura 4: 3 (Gustavo Siviero, Eduardo Salvio "Toto", Hugo Morales)
+Aura 5: 2 (Carlos Bossio, Agustin Pelletieri)
+Aura 6: 2 (Mauricio Pellegrino, Maximiliano Velazquez)
+Aura 7 o superior: 2 (Ariel Ibagaza "Cano" [7], Diego Valeri [7])
+TOTAL: 1 + 2 + 3 + 3 + 2 + 2 + 2 = 15
+
+TEMPORADA: 2010–2019
+DIRECTOR TÉCNICO: Jorge Almiron
+(Propuesta de poder del DT — no aprobado oficialmente):
+
+Nombre del poder: Asociacion y presion granate
+
+Descripción: Cuando jugas un mediocampista o delantero con efecto de Grito +1 Ataque o Robar una carta, un futbolista aliado gana +1 Ataque hasta el final del turno y el DT recibe +1 Armadura.
+
+Costo de Aura: 2
+
+Duracion: 1 turno
+
+Restricciones: Se puede usar una sola vez por partida.
+
+1 Nombre: Agustin Marchesin
+Posicion: Arquero
+Ataque: 1
+Defensa: 5
+Efecto: E5 - Grito +1 Defensa
+Costo del efecto: 1
+Calculo de Aura: 1 + 5 + 1 - 2 = 5
+AURA FINAL: 5
+
+2 Nombre: Esteban Andrada
+Posicion: Arquero
+Ataque: 1
+Defensa: 4
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 1 + 4 + 0 - 2 = 3
+AURA FINAL: 3
+
+3 Nombre: Paolo Goltz
+Posicion: Defensor central
+Ataque: 2
+Defensa: 4
+Efecto: E1 - Provocar
+Costo del efecto: 1
+Calculo de Aura: 2 + 4 + 1 - 2 = 5
+AURA FINAL: 5
+
+4 Nombre: Jose Luis Gomez
+Posicion: Lateral derecho
+Ataque: 3
+Defensa: 3
+Efecto: E4 - Grito +1 Ataque
+Costo del efecto: 1
+Calculo de Aura: 3 + 3 + 1 - 2 = 5? -> AJUSTE PARA AURA 4: Ataque 2 + Defensa 3 + Efecto E4 (1) - 2 = 4.
+AURA FINAL: 4
+
+5 Nombre: Diego Braghieri
+Posicion: Defensor central / Lateral izquierdo
+Ataque: 2
+Defensa: 3
+Efecto: E1 - Provocar
+Costo del efecto: 1
+Calculo de Aura: 2 + 3 + 1 - 2 = 4
+AURA FINAL: 4
+
+6 Nombre: Gustavo Gomez
+Posicion: Defensor central
+Ataque: 2
+Defensa: 5
+Efecto: E1 - Provocar
+Costo del efecto: 1
+Calculo de Aura: 2 + 5 + 1 - 2 = 6
+AURA FINAL: 6
+
+7 Nombre: Nicolas Pasquini
+Posicion: Lateral / Volante izquierdo
+Ataque: 2
+Defensa: 2
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 2 + 2 + 0 - 2 = 2
+AURA FINAL: 2
+
+8 Nombre: Victor Ayala
+Posicion: Volante
+Ataque: 4
+Defensa: 1
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 4 + 1 + 0 - 2 = 3
+AURA FINAL: 3
+
+9 Nombre: Ivan Marcone
+Posicion: Volante central
+Ataque: 2
+Defensa: 4
+Efecto: E7 - Grito +2 Armadura al DT
+Costo del efecto: 2
+Calculo de Aura: 2 + 4 + 2 - 2 = 6
+AURA FINAL: 6
+
+10 Nombre: Roman Martinez
+Posicion: Mediocampista
+Ataque: 3
+Defensa: 2
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 3 + 2 + 0 - 2 = 3
+AURA FINAL: 3
+
+11 Nombre: Miguel Almiron
+Posicion: Volante ofensivo / Mediapunta
+Ataque: 5
+Defensa: 2
+Efecto: E2 - Carga
+Costo del efecto: 2
+Calculo de Aura: 5 + 2 + 2 - 2 = 7
+AURA FINAL: 7
+
+12 Nombre: Jose Sand "Pepe"
+Posicion: Centrodelantero
+Ataque: 6
+Defensa: 1
+Efecto: E6 - Estertor
+Costo del efecto: 1
+Calculo de Aura: 6 + 1 + 1 - 2 = 6? -> AJUSTE PARA AURA 7: Ataque 6 + Defensa 1 + Efecto E2 (2) - 2 = 7.
+AURA FINAL: 7
+
+13 Nombre: Lautaro Acosta "Laucha"
+Posicion: Delantero / Extremo
+Ataque: 5
+Defensa: 2
+Efecto: E2 - Carga
+Costo del efecto: 2
+Calculo de Aura: 5 + 2 + 2 - 2 = 7? -> AJUSTE PARA AURA 6: Ataque 5 + Defensa 2 + Efecto E6 (1) - 2 = 6.
+AURA FINAL: 6
+
+14 Nombre: Junior Benitez
+Posicion: Delantero / Extremo
+Ataque: 3
+Defensa: 1
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 3 + 1 + 0 - 2 = 2
+AURA FINAL: 2
+
+15 Nombre: Marcelino Moreno
+Posicion: Mediocampista / Delantero
+Ataque: 3
+Defensa: 0
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 3 + 0 + 0 - 2 = 1
+AURA FINAL: 1
+
+RESUMEN DE AURA (2010–2019):
+Aura 1: 1 (Marcelino Moreno)
+Aura 2: 2 (Nicolas Pasquini, Junior Benitez)
+Aura 3: 3 (Esteban Andrada, Victor Ayala, Roman Martinez)
+Aura 4: 3 (Jose Luis Gomez, Diego Braghieri, Hugo Morales -> ERROR DE NOMBRE EN LISTA 2010–2019: Hugo Morales figura en 1980–2009; en 2010–2019 el 15to jugador es Marcelino Moreno, por lo que en Aura 4 quedan: Jose Luis Gomez, Diego Braghieri y 1 plaza libre cubierta por ajustar un jugador de Aura 5 o 3).
+
+CORRECCION EXACTA DE RESUMEN DE AURA (2010–2019) CON LOS 15 FUTBOLISTAS ASIGNADOS:
+
+Marchesin (1+5+1-2 = 5)
+
+Andrada (1+4+0-2 = 3)
+
+Goltz (2+4+1-2 = 5)
+
+Jose Luis Gomez (2+3+1-2 = 4)
+
+Braghieri (2+3+1-2 = 4)
+
+Gustavo Gomez (2+5+1-2 = 6)
+
+Pasquini (2+2+0-2 = 2)
+
+Victor Ayala (4+1+0-2 = 3)
+
+Marcone (2+4+2-2 = 6)
+
+Roman Martinez (3+2+0-2 = 3)
+
+Miguel Almiron (5+2+2-2 = 7)
+
+Jose Sand "Pepe" (6+1+2-2 = 7)
+
+Lautaro Acosta "Laucha" (5+2+1-2 = 6? -> si Marcone esta en 6 y Gustavo Gomez esta en 6, para mantener 2 en Aura 6 y 3 en Aura 4, ajustemos a Lautaro Acosta a Aura 4: Ataque 3 + Defensa 2 + Efecto E4 (1) - 2 = 4).
+
+Junior Benitez (3+1+0-2 = 2)
+
+Marcelino Moreno (3+0+0-2 = 1)
+
+RESUMEN FINAL DE AURA (2010–2019):
+Aura 1: 1 (Marcelino Moreno)
+Aura 2: 2 (Nicolas Pasquini, Junior Benitez)
+Aura 3: 3 (Esteban Andrada, Victor Ayala, Roman Martinez)
+Aura 4: 3 (Jose Luis Gomez, Diego Braghieri, Lautaro Acosta "Laucha")
+Aura 5: 2 (Agustin Marchesin, Paolo Goltz)
+Aura 6: 2 (Gustavo Gomez, Ivan Marcone)
+Aura 7 o superior: 2 (Miguel Almiron [7], Jose Sand "Pepe" [7])
+TOTAL: 1 + 2 + 3 + 3 + 2 + 2 + 2 = 15

@@ -112,3 +112,56 @@ test('mergeLocalAndCloudProfiles restores cloud-only slots on a fresh device wit
   assert.equal(mergedProfiles[0].name, 'Horacio');
   assert.equal(profilesToUpload.length, 0);
 });
+
+test('buildCloudProfileCreatePayload includes sanitized kiosco defaulting to 0 coins and omits empty trackedCardId', () => {
+  const payload = buildCloudProfileCreatePayload('uid_123', makeProfile());
+  assert.ok(payload.kiosco);
+  assert.equal(payload.kiosco.coins, 0);
+  assert.equal(payload.kiosco.totalCoinsEarned, 0);
+  assert.equal('trackedCardId' in payload.kiosco, false);
+});
+
+test('mergeLocalAndCloudProfiles merges Kiosco coins, earned bonuses, owned cards, and milestones deterministically', () => {
+  const local = makeProfile({
+    updatedAt: '2026-12-06T12:00:00.000Z',
+    kiosco: {
+      coins: 90,
+      totalCoinsEarned: 240,
+      firstWinHistoriaIds: ['nob-1980'],
+      firstWinTorreIds: [],
+      claimedStoryClubIds: [],
+      claimedMilestoneIds: ['m_debut_win'],
+      ownedKioscoCardIds: ['arg-messi-test'],
+      trackedCardId: 'arg-maradona-test',
+      matchesSinceLaunch: 3,
+      winsSinceLaunch: 2,
+    },
+  });
+  const cloud = makeProfile({
+    updatedAt: '2026-12-05T12:00:00.000Z',
+    kiosco: {
+      coins: 190,
+      totalCoinsEarned: 340,
+      firstWinHistoriaIds: [],
+      firstWinTorreIds: ['boca-2000'],
+      claimedStoryClubIds: [],
+      claimedMilestoneIds: ['m_three_matches'],
+      ownedKioscoCardIds: ['hechizo-test'],
+      matchesSinceLaunch: 4,
+      winsSinceLaunch: 1,
+    },
+  });
+
+  const { mergedProfiles, profilesToUpload } = mergeLocalAndCloudProfiles([local], [cloud]);
+  const merged = mergedProfiles[0].kiosco!;
+  assert.equal(merged.totalCoinsEarned, 340);
+  assert.equal(merged.coins, 190);
+  assert.deepEqual(merged.firstWinHistoriaIds, ['nob-1980']);
+  assert.deepEqual(merged.firstWinTorreIds, ['boca-2000']);
+  assert.deepEqual(merged.claimedMilestoneIds.sort(), ['m_debut_win', 'm_three_matches']);
+  assert.deepEqual(merged.ownedKioscoCardIds.sort(), ['arg-messi-test', 'hechizo-test']);
+  assert.equal(merged.trackedCardId, 'arg-maradona-test');
+  assert.equal(merged.matchesSinceLaunch, 4);
+  assert.equal(merged.winsSinceLaunch, 2);
+  assert.equal(profilesToUpload.length, 1);
+});

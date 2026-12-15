@@ -1,7 +1,9 @@
 import { EFFECT_CATALOG } from '../data/effectCatalog';
+import { getCardOriginSearchText } from '../data/kioscoCatalog';
 import { DraftLine, getPositionLine } from './matchEngine';
 import {
   CatalogData,
+  Club,
   Coach,
   EffectCode,
   PlayerCardTemplate,
@@ -91,20 +93,29 @@ export function countActivePlayerFilters(
   return count;
 }
 
+function normalizeSearchText(raw: string): string {
+  return raw
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
 export function filterPlayers(params: {
   players: PlayerCardTemplate[];
   seasons: Season[];
+  clubs?: Club[];
   unlockedCardIds: Set<string> | string[];
   criteria: PlayerFilterCriteria;
 }): PlayerCardTemplate[] {
-  const { players, seasons, criteria } = params;
+  const { players, seasons, clubs, criteria } = params;
   const unlockedSet =
     params.unlockedCardIds instanceof Set
       ? params.unlockedCardIds
       : new Set(params.unlockedCardIds);
 
   const seasonById = new Map(seasons.map((s) => [s.id, s]));
-  const q = criteria.searchQuery.trim().toLowerCase();
+  const clubCatalog = clubs ? { clubs } : undefined;
+  const q = normalizeSearchText(criteria.searchQuery.trim());
 
   return players.filter((p) => {
     if (criteria.clubId !== 'all' && p.clubId !== criteria.clubId) return false;
@@ -131,8 +142,11 @@ export function filterPlayers(params: {
     if (criteria.ownership === 'missing' && isOwned) return false;
 
     if (q) {
-      const effectName = EFFECT_CATALOG[p.effect]?.name.toLowerCase() ?? '';
-      const haystack = `${p.name} ${p.position} ${p.historicalNote} ${p.effectDescription} ${effectName}`.toLowerCase();
+      const effectName = EFFECT_CATALOG[p.effect]?.name ?? '';
+      const originClubText = getCardOriginSearchText(clubCatalog, p);
+      const haystack = normalizeSearchText(
+        `${p.name} ${p.position} ${p.historicalNote} ${p.effectDescription} ${effectName} ${originClubText}`,
+      );
       if (!haystack.includes(q)) return false;
     }
 

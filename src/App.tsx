@@ -2,9 +2,19 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { BUNDLED_PORTRAITS } from './data/bundledPortraits';
 import { createDefaultCatalog } from './data/newellsCatalog';
+import { findAnyCoach } from './data/kioscoCatalog';
 import { buildMatchChronicle } from './engine/chronicleGenerator';
 import { buildQuickStarterSquad, resolveActiveDeck } from './engine/deckBuilder';
+import {
+  applyMatchKioscoReward,
+  claimKioscoMilestone,
+  countReadyMilestones,
+  getTrackedKioscoCardProgress,
+  redeemKioscoCard,
+  toggleTrackKioscoCard,
+} from './engine/kioscoEngine';
 import { createInitialMatch } from './engine/matchEngine';
+import { soundFx } from './utils/soundFx';
 import {
   createStarterProfile,
   DEFAULT_SETTINGS,
@@ -28,14 +38,17 @@ import {
   StoryTrophySpec,
 } from './engine/storyEngine';
 import { createTutorialMatch } from './engine/tutorialEngine';
+import { shouldAutoStartMenuTour } from './engine/menuTour';
 import {
   AppScreen,
   CatalogData,
+  Coach,
   CustomDeck,
   FullBackupPayload,
   GameSettings,
   MatchChronicle,
   MatchState,
+  PlayerCardTemplate,
   Profile,
   StoryDifficulty,
 } from './types/game';
@@ -45,15 +58,23 @@ import { CreatorIntroScreen } from './components/CreatorIntroScreen';
 import { DeckBuilderScreen } from './components/DeckBuilderScreen';
 import { DraftScreen } from './components/DraftScreen';
 import { EditorScreen } from './components/EditorScreen';
+import { KioscoScreen } from './components/KioscoScreen';
 import { MainMenu } from './components/MainMenu';
-import { MatchScreen } from './components/MatchScreen';
+import { MatchScreen, OnlineMatchSessionConfig } from './components/MatchScreen';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { OnboardingWizard } from './components/OnboardingWizard';
+import { OnlineRoomScreen } from './components/OnlineRoomScreen';
 import { ClaimedRewardSelection } from './components/RewardPickerModal';
 import { SettingsScreen } from './components/SettingsScreen';
+import { StarterDraftScreen } from './components/StarterDraftScreen';
 import { StatsScreen } from './components/StatsScreen';
 import { StoryModeScreen } from './components/StoryModeScreen';
 import { TowerMode } from './components/TowerMode';
+import {
+  buildLocalMatchStateFromOnlineRoom,
+  isValidRoomCode,
+  normalizeRoomCode,
+} from './engine/onlineRoomEngine';
 import {
   auth,
   mapAuthErrorToSpanish,
@@ -67,6 +88,11 @@ import {
   updateCloudUserSettings,
 } from './services/cloudSaveService';
 import { isEditorEnabled } from './utils/featureFlags';
+import {
+  DEFAULT_MENU_MUSIC_VOLUME,
+  isMenuMusicScreen,
+  menuMusicPlayer,
+} from './utils/menuMusic';
 import { isRunningFromLocalFile } from './utils/standaloneDownload';
 
 interface DraftMatchParams {
@@ -81,6 +107,31 @@ interface DraftMatchParams {
   player2FullDeckIds: string[];
 }
 
+const PENDING_STARTER_DRAFT_KEY = 'wagner_pending_starter_draft_ids';
+
+function loadPendingStarterDraftIds(): string[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(PENDING_STARTER_DRAFT_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.filter((item): item is string => typeof item === 'string')
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function persistPendingStarterDraftIds(ids: string[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(PENDING_STARTER_DRAFT_KEY, JSON.stringify(ids));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 export default function App() {
   const [loading, setLoading] = useState(true);
   const [catalog, setCatalog] = useState<CatalogData>(() => createDefaultCatalog());
@@ -91,6 +142,13 @@ export default function App() {
   const [screen, setScreen] = useState<AppScreen>('intro');
   const [collectionTab, setCollectionTab] = useState<'players' | 'coaches'>('players');
   const [activeMatch, setActiveMatch] = useState<MatchState | null>(null);
+  const [activeOnlineSession, setActiveOnlineSession] =
+    useState<OnlineMatchSessionConfig | null>(null);
+  const [initialOnlineRoomCode, setInitialOnlineRoomCode] = useState<string>(() =>
+    typeof window !== 'undefined'
+      ? normalizeRoomCode(new URLSearchParams(window.location.search).get('room') ?? '')
+      : '',
+  );
   const [savedMatch, setSavedMatch] = useState<MatchState | null>(null);
   const [lastDraftParams, setLastDraftParams] = useState<DraftMatchParams | null>(null);
   const [recentUnlockedTrophy, setRecentUnlockedTrophy] =
@@ -99,6 +157,9 @@ export default function App() {
     seasonId: string;
     won: boolean;
   } | null>(null);
+  const [pendingStarterDraftIds, setPendingStarterDraftIds] = useState<string[]>(() =>
+    loadPendingStarterDraftIds(),
+  );
 
   const [cloudUser, setCloudUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(() => isRunningFromLocalFile());
@@ -115,6 +176,33 @@ export default function App() {
   profilesRef.current = profiles;
   settingsRef.current = settings;
   screenRef.current = screen;
+
+  useEffect(() => {
+    if (settings.soundEnabled) {
+      soundFx.preload();
+    }
+    const shouldPlayAmbient =
+      screen === 'match' &&
+      settings.soundEnabled &&
+      (settings.ambientEnabled ?? true);
+    soundFx.syncAmbientStadium(shouldPlayAmbient, settings.ambientVolume ?? 0.45);
+
+    const shouldPlayMenuMusic =
+      isMenuMusicScreen(screen) &&
+      settings.soundEnabled &&
+      (settings.menuMusicEnabled ?? true);
+    menuMusicPlayer.sync({
+      active: shouldPlayMenuMusic,
+      volume: settings.menuMusicVolume ?? DEFAULT_MENU_MUSIC_VOLUME,
+    });
+  }, [
+    screen,
+    settings.soundEnabled,
+    settings.ambientEnabled,
+    settings.ambientVolume,
+    settings.menuMusicEnabled,
+    settings.menuMusicVolume,
+  ]);
 
   useEffect(() => {
     let cancelled = false;
@@ -137,13 +225,16 @@ export default function App() {
           null;
 
         if (autostart && !chosenProfile) {
-          chosenProfile = createStarterProfile({
-            slotNumber: 1,
-            name: 'Matías',
-            clubId: loaded.catalog.clubs[0]?.id ?? 'nob',
-            seasonId: 'nob-1990',
-            catalog: loaded.catalog,
-          });
+          chosenProfile = {
+            ...createStarterProfile({
+              slotNumber: 1,
+              name: 'Matías',
+              clubId: loaded.catalog.clubs[0]?.id ?? 'nob',
+              seasonId: 'nob-1990',
+              catalog: loaded.catalog,
+            }),
+            menuTourCompleted: true,
+          };
           await saveProfile(chosenProfile);
           const nextSettings = {
             ...loaded.settings,
@@ -185,6 +276,10 @@ export default function App() {
             setScreen('match');
           } else if (autostart === 'story') {
             setScreen('story');
+          } else if (autostart === 'tower') {
+            setScreen('tower');
+          } else if (isValidRoomCode(normalizeRoomCode(params.get('room') ?? ''))) {
+            setScreen('online');
           } else {
             setScreen('menu');
           }
@@ -457,6 +552,16 @@ export default function App() {
     setScreen('menu');
   };
 
+  const markPendingStarterDraft = useCallback((profileId: string, pending: boolean) => {
+    setPendingStarterDraftIds((prev) => {
+      const next = pending
+        ? Array.from(new Set([...prev, profileId]))
+        : prev.filter((id) => id !== profileId);
+      persistPendingStarterDraftIds(next);
+      return next;
+    });
+  }, []);
+
   const handleCreateProfile = async (params: {
     slotNumber: 1 | 2 | 3;
     name: string;
@@ -466,6 +571,7 @@ export default function App() {
     avatarDataUrl?: string;
     draftedCardIds?: string[];
     draftedCoachId?: string;
+    isQuickStart?: boolean;
   }) => {
     const profileId = `slot-${params.slotNumber}`;
     const avatarPhotoId = params.avatarDataUrl
@@ -492,6 +598,7 @@ export default function App() {
       ...baseProfile,
       tutorialCompleted: false,
       tutorialTrophyUnlocked: false,
+      menuTourCompleted: false,
     };
     await saveProfile(newProfile);
     syncProfileToCloud(newProfile);
@@ -506,6 +613,7 @@ export default function App() {
     await saveSettings(nextSettings);
     syncSettingsToCloud(nextSettings);
     setSavedMatch(null);
+    markPendingStarterDraft(newProfile.id, Boolean(params.isQuickStart));
 
     // Launch the guided tutorial automatically on first profile creation
     const { match: tutorialMatch } = createTutorialMatch({
@@ -532,12 +640,14 @@ export default function App() {
       favoriteScope: params.clubScope,
       draftedCardIds: quick.cardTemplateIds,
       draftedCoachId: quick.coach.id,
+      isQuickStart: true,
     });
   };
 
   const handleResetProfile = async (profileId: string) => {
     await deleteProfile(profileId);
     syncDeleteProfileToCloud(profileId);
+    markPendingStarterDraft(profileId, false);
     const remaining = profiles.filter((p) => p.id !== profileId);
     setProfiles(remaining);
     if (activeProfileId === profileId) {
@@ -554,15 +664,78 @@ export default function App() {
     }
   };
 
+  const handleCompleteStarterDraft = async (params: {
+    draftedCardIds: string[];
+    coach: Coach;
+    goToDeckBuilder: boolean;
+  }) => {
+    if (!activeProfile) return;
+    const now = new Date().toISOString();
+    const resolvedClubId = params.coach.clubId || activeProfile.clubId;
+    const resolvedSeasonId =
+      catalog.seasons.find((s) => s.coachId === params.coach.id)?.id ??
+      catalog.seasons.find((s) => s.clubId === resolvedClubId)?.id ??
+      activeProfile.seasonId;
+
+    const existingDecks = activeProfile.decks ?? [];
+    const targetDeckId = activeProfile.activeDeckId || existingDecks[0]?.id || `deck-main-${activeProfile.id}`;
+    const existingTarget = existingDecks.find((d) => d.id === targetDeckId);
+    const updatedDeck: CustomDeck = {
+      id: targetDeckId,
+      name: existingTarget?.name || 'Plantel Titular',
+      coachId: params.coach.id,
+      cardTemplateIds: [...params.draftedCardIds],
+      createdAt: existingTarget?.createdAt || now,
+      updatedAt: now,
+    };
+    const nextDecks =
+      existingDecks.length > 0
+        ? existingDecks.map((d) => (d.id === targetDeckId ? updatedDeck : d))
+        : [updatedDeck];
+
+    const hasEarnedExternalRewards =
+      activeProfile.towerClearedSeasonIds.length > 0 ||
+      (activeProfile.storyCampaign?.clearedSeasonIds.length ?? 0) > 0;
+
+    const draftedUnique = Array.from(new Set(params.draftedCardIds));
+    const nextUnlockedCards = hasEarnedExternalRewards
+      ? Array.from(new Set([...activeProfile.unlockedCardIds, ...draftedUnique]))
+      : draftedUnique;
+    const nextUnlockedCoaches = hasEarnedExternalRewards
+      ? Array.from(new Set([...(activeProfile.unlockedCoachIds ?? []), params.coach.id]))
+      : [params.coach.id];
+
+    const updated: Profile = {
+      ...activeProfile,
+      clubId: resolvedClubId,
+      seasonId: resolvedSeasonId,
+      unlockedCardIds: nextUnlockedCards,
+      unlockedCoachIds: nextUnlockedCoaches,
+      decks: nextDecks,
+      activeDeckId: targetDeckId,
+      updatedAt: now,
+    };
+
+    await saveProfile(updated);
+    setProfiles((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+    syncProfileToCloud(updated);
+    markPendingStarterDraft(updated.id, false);
+    setScreen(params.goToDeckBuilder ? 'decks' : 'menu');
+  };
+
   const handleSaveDecks = async (decks: CustomDeck[], activeDeckId: string) => {
     if (!activeProfile) return;
     const activeDeck = decks.find((d) => d.id === activeDeckId) ?? decks[0];
-    const activeCoach = catalog.coaches.find((c) => c.id === activeDeck?.coachId);
+    const activeCoach = findAnyCoach(catalog, activeDeck?.coachId);
+    const nextClubId =
+      activeCoach?.clubId && activeCoach.clubId !== 'dt'
+        ? activeCoach.clubId
+        : activeProfile.clubId;
     const updated: Profile = {
       ...activeProfile,
       decks,
       activeDeckId,
-      clubId: activeCoach?.clubId ?? activeProfile.clubId,
+      clubId: nextClubId,
       updatedAt: new Date().toISOString(),
     };
     await saveProfile(updated);
@@ -604,6 +777,17 @@ export default function App() {
     setActiveMatch(tutorialMatch);
     setScreen('match');
   }, [activeProfile, catalog]);
+
+  const handleCompleteMenuTour = useCallback(async () => {
+    if (!activeProfile || activeProfile.menuTourCompleted) return;
+    const updated: Profile = {
+      ...activeProfile,
+      menuTourCompleted: true,
+      updatedAt: new Date().toISOString(),
+    };
+    await saveProfile(updated);
+    setProfiles((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+  }, [activeProfile]);
 
   const startDraftMatch = (params: DraftMatchParams) => {
     if (!activeProfile) return;
@@ -702,7 +886,7 @@ export default function App() {
   const handleMatchUpdate = useCallback(
     (updated: MatchState) => {
       setActiveMatch(updated);
-      if (activeProfileId && !updated.isTutorial) {
+      if (activeProfileId && !updated.isTutorial && !updated.isOnline) {
         if (updated.winner) {
           setSavedMatch(null);
           saveActiveMatch(activeProfileId, null).catch(() => {});
@@ -718,7 +902,9 @@ export default function App() {
   const handleMatchFinished = useCallback(
     async (finished: MatchState, passedChronicle?: MatchChronicle) => {
       if (!activeProfile || !finished.winner) return;
-      const isWin = finished.winner === 'player';
+      const localSide = finished.onlineLocalSide ?? 'player';
+      const rivalSide: 'player' | 'ai' = localSide === 'player' ? 'ai' : 'player';
+      const isWin = finished.winner === localSide;
       const isDraw = finished.winner === 'draw';
 
       let nextTower = activeProfile.towerClearedSeasonIds;
@@ -757,12 +943,11 @@ export default function App() {
         }
       }
 
-      const matchResult: 'victory' | 'draw' | 'defeat' =
-        finished.winner === 'player'
-          ? 'victory'
-          : finished.winner === 'draw'
-            ? 'draw'
-            : 'defeat';
+      const matchResult: 'victory' | 'draw' | 'defeat' = isWin
+        ? 'victory'
+        : isDraw
+          ? 'draw'
+          : 'defeat';
 
       const chronicle =
         passedChronicle ??
@@ -777,11 +962,27 @@ export default function App() {
         10,
       );
 
+      const { nextKiosco, breakdown } = applyMatchKioscoReward(
+        activeProfile,
+        finished,
+        catalog,
+      );
+
+      const localDamageDealt =
+        localSide === 'ai'
+          ? finished.damageDealtToPlayer ?? 0
+          : finished.damageDealtToRival;
+      const localCardsPlayed =
+        localSide === 'ai'
+          ? finished.aiCardsPlayedCount ?? 0
+          : finished.cardsPlayedCount;
+
       const updatedProfile: Profile = {
         ...activeProfile,
         updatedAt: new Date().toISOString(),
         towerClearedSeasonIds: nextTower,
         storyCampaign: nextStoryCampaign,
+        kiosco: nextKiosco,
         tutorialCompleted: finished.isTutorial
           ? true
           : activeProfile.tutorialCompleted,
@@ -794,27 +995,31 @@ export default function App() {
           wins: activeProfile.stats.wins + (isWin ? 1 : 0),
           losses: activeProfile.stats.losses + (!isWin && !isDraw ? 1 : 0),
           draws: activeProfile.stats.draws + (isDraw ? 1 : 0),
-          totalDamageDealt:
-            activeProfile.stats.totalDamageDealt + finished.damageDealtToRival,
-          totalCardsPlayed:
-            activeProfile.stats.totalCardsPlayed + finished.cardsPlayedCount,
+          totalDamageDealt: activeProfile.stats.totalDamageDealt + localDamageDealt,
+          totalCardsPlayed: activeProfile.stats.totalCardsPlayed + localCardsPlayed,
         },
         matchHistory: [
           {
             id: finished.id,
             dateIso: new Date().toISOString(),
             mode: finished.mode,
-            playerSeasonId: finished.player.seasonId,
-            rivalSeasonId: finished.ai.seasonId,
-            rivalCoachName: finished.ai.coach.name,
+            playerSeasonId: finished[localSide].seasonId,
+            rivalSeasonId: finished[rivalSide].seasonId,
+            rivalCoachName: finished[rivalSide].coach.name,
             result: matchResult,
             turns: finished.turnNumber,
-            remainingGol: finished.player.golPoints,
+            remainingGol: finished[localSide].golPoints,
           },
           ...activeProfile.matchHistory,
         ].slice(0, 30),
         chronicles: nextChronicles,
       };
+
+      setActiveMatch((prev) =>
+        prev && prev.id === finished.id
+          ? { ...prev, lastCoinReward: breakdown }
+          : prev,
+      );
 
       await saveProfile(updatedProfile);
       setProfiles((prev) =>
@@ -847,6 +1052,77 @@ export default function App() {
         updatedAt: new Date().toISOString(),
         unlockedCardIds: nextCards,
         unlockedCoachIds: nextCoaches,
+      };
+      await saveProfile(updated);
+      setProfiles((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+      syncProfileToCloud(updated);
+    },
+    [activeProfile, syncProfileToCloud],
+  );
+
+  const handleClaimKioscoMilestone = useCallback(
+    async (milestoneId: string): Promise<{ ok: boolean; message: string }> => {
+      if (!activeProfile) return { ok: false, message: 'Perfil no encontrado.' };
+      const res = claimKioscoMilestone(activeProfile, milestoneId);
+      if (!res.ok) {
+        return { ok: false, message: res.reason ?? 'No se pudo reclamar este hito.' };
+      }
+      const updatedProfile: Profile = {
+        ...activeProfile,
+        updatedAt: new Date().toISOString(),
+        kiosco: res.nextKiosco,
+      };
+      await saveProfile(updatedProfile);
+      setProfiles((prev) =>
+        prev.map((p) => (p.id === updatedProfile.id ? updatedProfile : p)),
+      );
+      syncProfileToCloud(updatedProfile);
+      return {
+        ok: true,
+        message: `¡Hito reclamado! +${res.rewardCoins} Monedas sumadas al Kiosco.`,
+      };
+    },
+    [activeProfile, syncProfileToCloud],
+  );
+
+  const handleRedeemKioscoCard = useCallback(
+    async (card: PlayerCardTemplate): Promise<{ ok: boolean; message: string }> => {
+      if (!activeProfile) return { ok: false, message: 'Perfil no encontrado.' };
+      const res = redeemKioscoCard(activeProfile, card, catalog);
+      if (!res.ok) {
+        return { ok: false, message: res.reason ?? 'No se pudo canjear la carta.' };
+      }
+      const updatedProfile: Profile = {
+        ...activeProfile,
+        updatedAt: new Date().toISOString(),
+        kiosco: res.nextKiosco,
+        unlockedCardIds: res.nextUnlockedCardIds,
+        unlockedCoachIds: res.nextUnlockedCoachIds,
+      };
+      await saveProfile(updatedProfile);
+      setProfiles((prev) =>
+        prev.map((p) => (p.id === updatedProfile.id ? updatedProfile : p)),
+      );
+      syncProfileToCloud(updatedProfile);
+      return {
+        ok: true,
+        message:
+          card.cardKind === 'dt'
+            ? `¡DT ${card.name} canjeado! Ya podés elegirlo en el Armador de Mazos.`
+            : `¡${card.name} canjeada! Ya tenés tu copia única en el álbum y el Armador.`,
+      };
+    },
+    [activeProfile, catalog, syncProfileToCloud],
+  );
+
+  const handleToggleTrackKioscoCard = useCallback(
+    async (cardId: string) => {
+      if (!activeProfile) return;
+      const nextKiosco = toggleTrackKioscoCard(activeProfile.kiosco, cardId);
+      const updated: Profile = {
+        ...activeProfile,
+        updatedAt: new Date().toISOString(),
+        kiosco: nextKiosco,
       };
       await saveProfile(updated);
       setProfiles((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
@@ -931,10 +1207,40 @@ export default function App() {
     );
   }
 
+  if (screen === 'starter_draft') {
+    return (
+      <StarterDraftScreen
+        catalog={catalog}
+        profile={activeProfile}
+        photos={photos}
+        soundEnabled={settings.soundEnabled}
+        onCompleteDraft={handleCompleteStarterDraft}
+        onSkipToMenu={() => {
+          markPendingStarterDraft(activeProfile.id, false);
+          setScreen('menu');
+        }}
+      />
+    );
+  }
+
   if (screen === 'match' && activeMatch) {
+    const needsStarterDraftAfterTutorial =
+      Boolean(activeMatch.isTutorial) &&
+      pendingStarterDraftIds.includes(activeProfile.id);
+    const trackedKioscoProgress = getTrackedKioscoCardProgress(
+      activeProfile,
+      catalog.kioscoCards ?? [],
+      catalog,
+    );
+    const claimableMilestonesCount = countReadyMilestones(activeProfile);
+
     return (
       <MatchScreen
-        key={activeMatch.id}
+        key={
+          activeOnlineSession
+            ? `online-${activeOnlineSession.roomCode}`
+            : activeMatch.id
+        }
         catalog={catalog}
         initialMatch={activeMatch}
         photos={photos}
@@ -942,12 +1248,26 @@ export default function App() {
         nextEditionNumber={activeProfile.stats.matchesPlayed + 1}
         unlockedCardIds={activeProfile.unlockedCardIds}
         unlockedCoachIds={activeProfile.unlockedCoachIds ?? []}
+        needsStarterDraftAfterTutorial={needsStarterDraftAfterTutorial}
+        coinBreakdown={activeMatch.lastCoinReward ?? null}
+        trackedKioscoProgress={trackedKioscoProgress}
+        claimableMilestonesCount={claimableMilestonesCount}
+        onlineSession={activeOnlineSession}
+        onOpenKiosco={() => setScreen('kiosco')}
         onClaimMatchReward={handleClaimMatchReward}
         onMatchUpdate={handleMatchUpdate}
         onMatchFinished={handleMatchFinished}
-        onExitToMenu={() =>
-          setScreen(activeMatch.mode === 'historia' ? 'story' : 'menu')
-        }
+        onExitToMenu={() => {
+          if (activeMatch.isOnline) {
+            setActiveOnlineSession(null);
+            setActiveMatch(null);
+            setScreen('online');
+          } else if (needsStarterDraftAfterTutorial) {
+            setScreen('starter_draft');
+          } else {
+            setScreen(activeMatch.mode === 'historia' ? 'story' : 'menu');
+          }
+        }}
         onRestartMatch={() => {
           if (activeMatch.mode === 'draft') {
             if (lastDraftParams) {
@@ -1028,12 +1348,49 @@ export default function App() {
     );
   }
 
+  if (screen === 'online') {
+    return (
+      <OnlineRoomScreen
+        catalog={catalog}
+        profile={activeProfile}
+        photos={photos}
+        soundEnabled={settings.soundEnabled}
+        cloudUid={cloudUser?.uid ?? null}
+        emailVerified={Boolean(cloudUser?.emailVerified)}
+        cloudAccount={cloudAccountProps}
+        initialCode={initialOnlineRoomCode}
+        onEnterOnlineMatch={({ code, room, privateState }) => {
+          if (!cloudUser?.uid) return;
+          const localMatch = buildLocalMatchStateFromOnlineRoom({
+            room,
+            myPrivateState: privateState,
+            catalog,
+          });
+          setActiveOnlineSession({
+            roomCode: code,
+            uid: cloudUser.uid,
+            initialRoom: room,
+            initialPrivateState: privateState,
+          });
+          setActiveMatch(localMatch);
+          setScreen('match');
+        }}
+        onOpenDecks={() => setScreen('decks')}
+        onBack={() => {
+          setInitialOnlineRoomCode('');
+          setScreen('menu');
+        }}
+      />
+    );
+  }
+
   if (screen === 'tower') {
     return (
       <TowerMode
         catalog={catalog}
         profile={activeProfile}
         photos={photos}
+        soundEnabled={settings.soundEnabled}
         onStartTowerMatch={(rivalSeasonId) => startNewMatch(rivalSeasonId, 'torre')}
         onBack={() => setScreen('menu')}
       />
@@ -1054,6 +1411,21 @@ export default function App() {
         onMarkIntroSeen={handleMarkStoryIntroSeen}
         onMarkBriefingSeen={handleMarkStoryBriefingSeen}
         onStartStoryMatch={startStoryMatch}
+        onBack={() => setScreen('menu')}
+      />
+    );
+  }
+
+  if (screen === 'kiosco') {
+    return (
+      <KioscoScreen
+        catalog={catalog}
+        profile={activeProfile}
+        photos={photos}
+        onClaimMilestone={handleClaimKioscoMilestone}
+        onRedeemCard={handleRedeemKioscoCard}
+        onToggleTrackCard={handleToggleTrackKioscoCard}
+        onOpenDecks={() => setScreen('decks')}
         onBack={() => setScreen('menu')}
       />
     );
@@ -1127,12 +1499,21 @@ export default function App() {
         photos={photos}
         hasSavedMatch={Boolean(savedMatch && !savedMatch.winner)}
         soundEnabled={settings.soundEnabled}
+        menuMusicEnabled={settings.soundEnabled && (settings.menuMusicEnabled ?? true)}
+        onToggleMenuMusic={() => {
+          void handleUpdateSettings({
+            ...settings,
+            menuMusicEnabled: !(settings.menuMusicEnabled ?? true),
+          });
+        }}
         cloudAccount={cloudAccountProps}
         onNavigate={(target, tab) => {
           if (tab) setCollectionTab(tab);
           setScreen(target);
         }}
         onStartTutorial={startTutorialMatch}
+        autoStartMenuTour={shouldAutoStartMenuTour(activeProfile)}
+        onCompleteMenuTour={handleCompleteMenuTour}
         onOpenIntro={() => setScreen('intro')}
         onResumeMatch={() => {
           if (savedMatch) {

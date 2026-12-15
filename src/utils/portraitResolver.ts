@@ -12,6 +12,16 @@ export function isValidImageSrc(value: unknown): value is string {
   );
 }
 
+export function isValidAudioSrc(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  const trimmed = value.trim();
+  return trimmed.startsWith('data:audio/');
+}
+
+export function isValidMediaSrc(value: unknown): value is string {
+  return isValidImageSrc(value) || isValidAudioSrc(value);
+}
+
 export function isExternalHttpUrl(src?: string): boolean {
   return Boolean(src && (src.startsWith('http://') || src.startsWith('https://')));
 }
@@ -22,7 +32,7 @@ export function sanitizeStoredPhotos(
   if (!rawPhotos) return {};
   const clean: Record<string, string> = {};
   for (const [key, value] of Object.entries(rawPhotos)) {
-    if (isValidImageSrc(value)) {
+    if (isValidMediaSrc(value)) {
       clean[key] = value.trim();
     }
   }
@@ -54,6 +64,9 @@ export function resolvePlayerFallbackPortrait(
   templateId: string,
   clubDefaultPortrait = '',
 ): string {
+  if (templateId === 'token-moneda-paty') {
+    return '/assets/cards/moneda-paty.svg';
+  }
   const bundled = BUNDLED_PORTRAITS[`player:${templateId}`];
   if (isValidImageSrc(bundled)) {
     return bundled;

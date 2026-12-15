@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { MatchTensionLevel } from '../engine/matchTension';
 import {
   computeStadiumRenderProfile,
   detectMobileDevice,
@@ -9,6 +10,8 @@ import { getStadiumVisualProfile, StadiumVisualProfile } from './stadiumProfiles
 
 export interface StadiumController {
   setFloodlights: (enabled: boolean) => void;
+  setTensionLevel: (level: MatchTensionLevel) => void;
+  triggerCameraFlashes: (burstCount?: number) => void;
   triggerCheerBurst: (intensity?: number) => void;
   triggerGoalShot: (targetSide: 'player' | 'ai') => void;
   resize: () => void;
@@ -37,6 +40,17 @@ const PITCH_W = 22.0;
 const PITCH_D = 17.0;
 const SMOKE_COUNT = 150;
 const CONFETTI_COUNT = 120;
+const FLASH_COUNT = 28;
+
+interface TribuneFlash {
+  active: boolean;
+  x: number;
+  y: number;
+  z: number;
+  age: number;
+  maxAge: number;
+  baseScale: number;
+}
 
 interface ConfettiPiece {
   active: boolean;
@@ -1240,6 +1254,79 @@ export function mountColosoStadium(
     }
   };
 
+  // 8b. Pooled Stadium Tribune Camera Flashes (1-draw-call InstancedMesh, zero GC in render loop)
+  const flashCanvas = document.createElement('canvas');
+  flashCanvas.width = 64;
+  flashCanvas.height = 64;
+  const flashCtx = flashCanvas.getContext('2d')!;
+  const flashGrad = flashCtx.createRadialGradient(32, 32, 1, 32, 32, 30);
+  flashGrad.addColorStop(0, 'rgba(255,255,255,1)');
+  flashGrad.addColorStop(0.28, 'rgba(254,249,195,0.92)');
+  flashGrad.addColorStop(1, 'rgba(255,255,255,0)');
+  flashCtx.fillStyle = flashGrad;
+  flashCtx.fillRect(0, 0, 64, 64);
+  const flashTex = new THREE.CanvasTexture(flashCanvas);
+  flashTex.colorSpace = THREE.SRGBColorSpace;
+  disposables.push(flashTex);
+
+  const flashGeo = trackGeo(new THREE.PlaneGeometry(1, 1));
+  const flashMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      map: flashTex,
+      transparent: true,
+      opacity: 0.95,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }),
+  );
+  const flashMesh = new THREE.InstancedMesh(flashGeo, flashMat, FLASH_COUNT);
+  flashMesh.frustumCulled = false;
+  flashMesh.renderOrder = 12;
+  scene.add(flashMesh);
+
+  const flashDummy = new THREE.Object3D();
+  for (let i = 0; i < FLASH_COUNT; i++) {
+    flashDummy.position.set(0, -80, 0);
+    flashDummy.scale.setScalar(0.001);
+    flashDummy.updateMatrix();
+    flashMesh.setMatrixAt(i, flashDummy.matrix);
+  }
+  flashMesh.instanceMatrix.needsUpdate = true;
+
+  const flashes: TribuneFlash[] = Array.from({ length: FLASH_COUNT }, () => ({
+    active: false,
+    x: 0,
+    y: -80,
+    z: 0,
+    age: 0,
+    maxAge: 0.28,
+    baseScale: 1.0,
+  }));
+  let nextFlashIdx = 0;
+  let flashHasLiveOrDirty = false;
+  let tensionLevel: MatchTensionLevel = 'calm';
+  let floodlightsOn = true;
+  let clutchFlashTimer = 0;
+
+  const spawnCameraFlashes = (burstCount = 12) => {
+    if (seats.length === 0) return;
+    flashHasLiveOrDirty = true;
+    const count = Math.min(FLASH_COUNT, Math.max(1, burstCount));
+    for (let i = 0; i < count; i++) {
+      const f = flashes[nextFlashIdx];
+      nextFlashIdx = (nextFlashIdx + 1) % FLASH_COUNT;
+      const seat = seats[Math.floor(Math.random() * seats.length)];
+      f.active = true;
+      f.x = seat.x;
+      f.y = seat.y + 0.72;
+      f.z = seat.z;
+      f.age = -Math.random() * 0.22; // slight staggered pop
+      f.maxAge = 0.22 + Math.random() * 0.14;
+      f.baseScale = 0.85 + Math.random() * 0.7;
+    }
+  };
+
   let northNetShake = 0;
   let southNetShake = 0;
   let camShake = 0;
@@ -1262,9 +1349,14 @@ export function mountColosoStadium(
   let frameId = 0;
   let timerId = 0;
   let elapsedTotal = 0;
+  let crowdPhaseTime = 0;
 
   const updateFrame = (dt: number) => {
     elapsedTotal += dt;
+    const tensionSpeed = tensionLevel === 'clutch' ? 1.68 : tensionLevel === 'heated' ? 1.28 : 1.0;
+    const tensionCheerFloor = tensionLevel === 'clutch' ? 0.36 : tensionLevel === 'heated' ? 0.16 : 0;
+    crowdPhaseTime += dt * tensionSpeed;
+
     if (cheerTimer > 0) {
       cheerTimer = Math.max(0, cheerTimer - dt);
     }
@@ -1278,10 +1370,21 @@ export function mountColosoStadium(
       camShake = Math.max(0, camShake - dt);
     }
 
-    const cheerFactor = cheerTimer > 0 ? Math.min(1, cheerTimer / 1.5) : 0;
+    if (tensionLevel === 'clutch') {
+      clutchFlashTimer -= dt;
+      if (clutchFlashTimer <= 0) {
+        clutchFlashTimer = 0.75 + Math.random() * 0.9;
+        spawnCameraFlashes(3);
+      }
+    }
+
+    const cheerFactor = Math.max(
+      tensionCheerFloor,
+      cheerTimer > 0 ? Math.min(1, cheerTimer / 1.5) : 0,
+    );
 
     // 1. Update ONLY 2 GPU floats for ALL 1,600+ 3D cheering people + flags!
-    crowdUniforms.uTime.value = elapsedTotal;
+    crowdUniforms.uTime.value = crowdPhaseTime;
     crowdUniforms.uCheer.value = cheerFactor;
 
     // 2. Goal Shot Ball Flight -> Net Shake + Camera Shake + Confetti Rain
@@ -1310,6 +1413,7 @@ export function mountColosoStadium(
           camShake = 0.55;
           cheerTimer = Math.max(cheerTimer, 4.6);
           spawnConfettiBurst();
+          spawnCameraFlashes(22);
           for (let i = 0; i < 48; i++) {
             const src = canisterSources[i % canisterSources.length];
             spawnSmokePuff(src, 1.35);
@@ -1469,7 +1573,50 @@ export function mountColosoStadium(
       if (confettiMesh.instanceColor) confettiMesh.instanceColor.needsUpdate = true;
       confettiHasLiveOrDirty = anyConfettiActive;
     }
-    lastParticleHasActive = anySmokeActive || anyConfettiActive;
+
+    // 5. Update Tribune Camera Flashes
+    let anyFlashActive = false;
+    if (flashHasLiveOrDirty) {
+      for (let i = 0; i < FLASH_COUNT; i++) {
+        const f = flashes[i];
+        if (!f.active) {
+          flashDummy.position.set(0, -80, 0);
+          flashDummy.scale.setScalar(0.001);
+          flashDummy.updateMatrix();
+          flashMesh.setMatrixAt(i, flashDummy.matrix);
+          continue;
+        }
+        f.age += dt;
+        if (f.age < 0) {
+          anyFlashActive = true;
+          flashDummy.position.set(0, -80, 0);
+          flashDummy.scale.setScalar(0.001);
+          flashDummy.updateMatrix();
+          flashMesh.setMatrixAt(i, flashDummy.matrix);
+          continue;
+        }
+        if (f.age >= f.maxAge) {
+          f.active = false;
+          flashDummy.position.set(0, -80, 0);
+          flashDummy.scale.setScalar(0.001);
+          flashDummy.updateMatrix();
+          flashMesh.setMatrixAt(i, flashDummy.matrix);
+          continue;
+        }
+        anyFlashActive = true;
+        const p = f.age / f.maxAge;
+        const pulse = Math.sin(p * Math.PI);
+        flashDummy.position.set(f.x, f.y, f.z);
+        flashDummy.quaternion.copy(camera.quaternion);
+        flashDummy.scale.setScalar(Math.max(0.02, f.baseScale * pulse));
+        flashDummy.updateMatrix();
+        flashMesh.setMatrixAt(i, flashDummy.matrix);
+      }
+      flashMesh.instanceMatrix.needsUpdate = true;
+      flashHasLiveOrDirty = anyFlashActive;
+    }
+
+    lastParticleHasActive = anySmokeActive || anyConfettiActive || anyFlashActive;
   };
 
   function afterDraw(cb: () => void) {
@@ -1556,15 +1703,35 @@ export function mountColosoStadium(
   renderer.render(scene, camera);
   scheduleNextTick();
 
+  const applyLighting = () => {
+    const boost = tensionLevel === 'clutch' ? 1.12 : tensionLevel === 'heated' ? 1.05 : 1.0;
+    keyLight.intensity = (floodlightsOn ? 2.05 : 0.95) * boost;
+    hemiLight.intensity = (floodlightsOn ? 1.15 : 0.55) * (tensionLevel === 'clutch' ? 1.08 : 1.0);
+    lampMat.emissiveIntensity = (floodlightsOn ? 2.2 : 0.25) * boost;
+  };
+
   return {
     setFloodlights(enabled: boolean) {
-      keyLight.intensity = enabled ? 2.05 : 0.95;
-      hemiLight.intensity = enabled ? 1.15 : 0.55;
-      lampMat.emissiveIntensity = enabled ? 2.2 : 0.25;
+      floodlightsOn = enabled;
+      applyLighting();
+    },
+
+    setTensionLevel(level: MatchTensionLevel) {
+      if (tensionLevel === level) return;
+      tensionLevel = level;
+      applyLighting();
+      if (level === 'clutch') {
+        spawnCameraFlashes(8);
+      }
+    },
+
+    triggerCameraFlashes(burstCount = 12) {
+      spawnCameraFlashes(burstCount);
     },
 
     triggerCheerBurst(intensity = 1) {
       cheerTimer = Math.max(cheerTimer, 4.4 * intensity);
+      spawnCameraFlashes(Math.round(14 * intensity));
       for (let i = 0; i < 45; i++) {
         const src = canisterSources[i % canisterSources.length];
         spawnSmokePuff(src, 1.3 * intensity);

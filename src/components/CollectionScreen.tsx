@@ -16,6 +16,13 @@ import {
   Wand2,
 } from 'lucide-react';
 import { getClubAssets } from '../data/assets';
+import {
+  getAllPlayableCards,
+  getAllPlayableCoaches,
+  KIOSCO_SPECIAL_CLUBS,
+  resolveCardClub,
+  resolveClubWithSpecial,
+} from '../data/kioscoCatalog';
 import { EFFECT_CATALOG, RARITY_LABELS } from '../data/newellsCatalog';
 import {
   AURA_FILTER_OPTIONS,
@@ -103,7 +110,25 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
     [profile.unlockedCoachIds],
   );
 
-  const ownedCount = catalog.players.filter((p) =>
+  const allPlayablePlayers = useMemo(
+    () => getAllPlayableCards(catalog),
+    [catalog],
+  );
+
+  const allPlayableCoaches = useMemo(
+    () => getAllPlayableCoaches(catalog),
+    [catalog],
+  );
+
+  const filterClubOptions = useMemo(
+    () =>
+      (catalog.kioscoCards?.length ?? 0) > 0
+        ? [...catalog.clubs, ...KIOSCO_SPECIAL_CLUBS]
+        : catalog.clubs,
+    [catalog.clubs, catalog.kioscoCards],
+  );
+
+  const ownedCount = allPlayablePlayers.filter((p) =>
     profile.unlockedCardIds.includes(p.id),
   ).length;
 
@@ -149,22 +174,23 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
   const filteredPlayers = useMemo(() => {
     if (category === 'coaches') return [];
     return filterPlayers({
-      players: catalog.players,
+      players: allPlayablePlayers,
       seasons: catalog.seasons,
+      clubs: catalog.clubs,
       unlockedCardIds: profile.unlockedCardIds,
       criteria: filterCriteria,
     });
-  }, [category, catalog.players, catalog.seasons, filterCriteria, profile.unlockedCardIds]);
+  }, [allPlayablePlayers, category, catalog.seasons, filterCriteria, profile.unlockedCardIds]);
 
   const filteredCoaches = useMemo(() => {
     if (category === 'players') return [];
     return filterCoaches({
-      coaches: catalog.coaches,
+      coaches: allPlayableCoaches,
       seasons: catalog.seasons,
       unlockedCoachIds: unlockedCoachSet,
       criteria: filterCriteria,
     });
-  }, [category, catalog.coaches, catalog.seasons, filterCriteria, unlockedCoachSet]);
+  }, [allPlayableCoaches, category, catalog.seasons, filterCriteria, unlockedCoachSet]);
 
   const showingCoach =
     category === 'coaches' ||
@@ -174,13 +200,13 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
   const inspectedPlayer: PlayerCardTemplate | null =
     filteredPlayers.find((p) => p.id === selectedPlayerId) ??
     filteredPlayers[0] ??
-    catalog.players[0] ??
+    allPlayablePlayers[0] ??
     null;
 
   const inspectedCoach: Coach | null =
     filteredCoaches.find((c) => c.id === selectedCoachId) ??
     filteredCoaches[0] ??
-    catalog.coaches[0] ??
+    allPlayableCoaches[0] ??
     null;
 
   const getPlayerPhoto = (player: PlayerCardTemplate) =>
@@ -227,13 +253,13 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
   const totalDisplayed = filteredPlayers.length + filteredCoaches.length;
 
   const inspectedPlayerClub = inspectedPlayer
-    ? catalog.clubs.find((c) => c.id === inspectedPlayer.clubId) ?? catalog.clubs[0]
+    ? resolveCardClub(catalog, inspectedPlayer) ?? catalog.clubs[0]
     : catalog.clubs[0];
   const inspectedPlayerSeason = inspectedPlayer
     ? catalog.seasons.find((s) => s.id === inspectedPlayer.seasonId)
     : undefined;
   const inspectedCoachClub = inspectedCoach
-    ? catalog.clubs.find((c) => c.id === inspectedCoach.clubId) ?? catalog.clubs[0]
+    ? resolveClubWithSpecial(catalog, inspectedCoach.clubId) ?? catalog.clubs[0]
     : catalog.clubs[0];
   const inspectedCoachSeason = inspectedCoach
     ? catalog.seasons.find((s) => s.id === inspectedCoach.seasonId)
@@ -252,7 +278,7 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2.5 sm:gap-4">
           <WagnerBrandLogo
             compact
-            subtitle={`Álbum · ${profile.name} (${ownedCount}/${catalog.players.length} cartas · ${unlockedCoachSet.size}/${catalog.coaches.length} DTs)`}
+            subtitle={`Álbum · ${profile.name} (${ownedCount}/${allPlayablePlayers.length} cartas · ${unlockedCoachSet.size}/${allPlayableCoaches.length} DTs)`}
           />
 
           <div className="flex flex-wrap items-center gap-2">
@@ -398,7 +424,7 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
             ))}
           </div>
 
-          {ownedCount < catalog.players.length && (
+          {ownedCount < allPlayablePlayers.length && (
             <div
               data-testid="collection-unlock-hook"
               className="mb-2.5 px-2.5 py-2 rounded-xl bg-amber-950/35 border border-amber-400/30 text-[11px] text-amber-200/95 leading-snug"
@@ -448,8 +474,8 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
                 }}
                 className="px-2 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] text-white"
               >
-                <option value="all">Todos los clubes ({catalog.clubs.length})</option>
-                {catalog.clubs.map((c) => (
+                <option value="all">Todos los clubes ({filterClubOptions.length})</option>
+                {filterClubOptions.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.shortName} · {c.name}
                   </option>
@@ -570,7 +596,7 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
           <div className="flex-1 overflow-y-auto space-y-1.5 pr-1">
             {filteredCoaches.map((coach) => {
               const season = catalog.seasons.find((s) => s.id === coach.seasonId);
-              const cClub = catalog.clubs.find((c) => c.id === coach.clubId);
+              const cClub = resolveClubWithSpecial(catalog, coach.clubId);
               const isOwned = unlockedCoachSet.has(coach.id);
               const isActive = showingCoach && inspectedCoach?.id === coach.id;
               return (
@@ -622,7 +648,7 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
 
             {filteredPlayers.map((player) => {
               const season = catalog.seasons.find((s) => s.id === player.seasonId);
-              const pClub = catalog.clubs.find((c) => c.id === player.clubId);
+              const pClub = resolveCardClub(catalog, player);
               const isOwned = profile.unlockedCardIds.includes(player.id);
               const isActive = !showingCoach && inspectedPlayer?.id === player.id;
               return (
@@ -661,7 +687,7 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
                         )}
                       </div>
                       <div className="text-[10px] text-zinc-400 truncate">
-                        {player.position} · {season?.label} · {player.attack}/{player.defense}
+                        {player.position} · {season?.label || pClub?.name || 'Especial'} · {player.attack}/{player.defense}
                       </div>
                     </div>
                   </div>
@@ -764,7 +790,8 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
                   </span>
                   <span className="text-[10px] font-bold px-2 py-1 rounded border uppercase bg-zinc-900 border-zinc-700 text-zinc-200">
                     {inspectedPlayerClub.shortName} ·{' '}
-                    {catalog.seasons.find((s) => s.id === inspectedPlayer.seasonId)?.label}
+                    {catalog.seasons.find((s) => s.id === inspectedPlayer.seasonId)?.label ??
+                      inspectedPlayerClub.name}
                   </span>
                 </div>
                 <div className="flex items-center gap-0.5 text-amber-400" title={`Costo ${inspectedPlayer.aura} Aura`}>
@@ -797,6 +824,7 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
                     effect={inspectedPlayer.effect}
                     effectDescription={inspectedPlayer.effectDescription}
                     rarity={inspectedPlayer.rarity}
+                    cardKind={inspectedPlayer.cardKind}
                     photoUrl={getPlayerPhoto(inspectedPlayer)}
                     fallbackPhotoUrl={resolvePlayerFallbackPortrait(
                       inspectedPlayer.id,
@@ -832,7 +860,8 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
                   <div className="flex items-center gap-1.5 text-[11px] font-bold text-amber-300 uppercase tracking-wider">
                     <ClubCrest club={inspectedPlayerClub} size={14} />
                     <span>
-                      {inspectedPlayerClub.shortName} · {inspectedPlayerSeason?.label}
+                      {inspectedPlayerClub.shortName} ·{' '}
+                      {inspectedPlayerSeason?.label ?? inspectedPlayerClub.name}
                     </span>
                   </div>
                   <h3 className="font-display text-xl font-black text-white leading-tight mt-0.5">

@@ -5,14 +5,24 @@ import {
   Crop,
   FolderUp,
   Lock,
+  Music,
   Plus,
   Save,
   ShieldPlus,
+  Sparkles,
+  Store,
+  Trash2,
   Upload,
   UserCheck,
   Users,
+  Volume2,
 } from 'lucide-react';
 import { getClubAssets } from '../data/assets';
+import {
+  KIOSCO_SPECIAL_CLUBS,
+  resolveCardClub,
+  resolveClubWithSpecial,
+} from '../data/kioscoCatalog';
 import {
   AURA_BUDGET_BY_COST,
   calculateCardPoints,
@@ -22,13 +32,16 @@ import {
   STANDARD_COACH_POWER,
 } from '../data/newellsCatalog';
 import {
+  CardKind,
   CatalogData,
   Club,
   Coach,
   EffectCode,
+  KioscoUnlockType,
   PlayerCardTemplate,
   Rarity,
   Season,
+  SpellEffectKind,
 } from '../types/game';
 import { getClubTheme } from '../utils/clubTheme';
 import {
@@ -38,6 +51,7 @@ import {
   findBestEntityMatchId,
   readFileAsDataUrl,
 } from '../utils/imageProcessor';
+import { soundFx } from '../utils/soundFx';
 import { ClubCrest } from './ClubCrest';
 import { FootballCard } from './FootballCard';
 import { PhotoCropModal } from './PhotoCropModal';
@@ -52,7 +66,7 @@ interface EditorScreenProps {
   onBack: () => void;
 }
 
-type EditorTab = 'players' | 'coaches' | 'clubs' | 'bulk_photos';
+type EditorTab = 'players' | 'coaches' | 'kiosco' | 'clubs' | 'bulk_photos';
 
 interface BulkMatchRow {
   fileName: string;
@@ -105,6 +119,15 @@ export const EditorScreen: React.FC<EditorScreenProps> = ({
     initialCoach ? { ...initialCoach } : null,
   );
 
+  // Kiosco (Selección y Hechizos) state
+  const kioscoCards = catalog.kioscoCards ?? [];
+  const [selectedKioscoId, setSelectedKioscoId] = useState<string>(
+    kioscoCards[0]?.id ?? '',
+  );
+  const [draftKiosco, setDraftKiosco] = useState<PlayerCardTemplate | null>(
+    kioscoCards[0] ? { ...kioscoCards[0] } : null,
+  );
+
   // New Club / Season form state
   const [newClubName, setNewClubName] = useState('');
   const [newClubShort, setNewClubShort] = useState('');
@@ -126,7 +149,7 @@ export const EditorScreen: React.FC<EditorScreenProps> = ({
   const [cropSession, setCropSession] = useState<{
     sourceUrl: string;
     title: string;
-    mode: 'player' | 'coach';
+    mode: 'player' | 'coach' | 'kiosco';
     bulkIndex?: number;
   } | null>(null);
 
@@ -350,7 +373,156 @@ export const EditorScreen: React.FC<EditorScreenProps> = ({
       });
       setCropSession(null);
       notify(`Foto del DT ${draftCoach.name} guardada (${kb} KB).`);
+      return;
     }
+
+    if (cropSession.mode === 'kiosco' && draftKiosco) {
+      const photoKey = draftKiosco.photoId || `player:${draftKiosco.id}`;
+      await onSavePhoto(photoKey, result.dataUrl);
+      if (draftKiosco.cardKind === 'dt') {
+        await onSavePhoto(`coach:${draftKiosco.id}`, result.dataUrl);
+      }
+      const updated = { ...draftKiosco, photoId: photoKey };
+      setDraftKiosco(updated);
+      const list = catalog.kioscoCards ?? [];
+      if (list.some((c) => c.id === updated.id)) {
+        await onSaveCatalog({
+          ...catalog,
+          kioscoCards: list.map((c) => (c.id === updated.id ? updated : c)),
+        });
+      }
+      setCropSession(null);
+      notify(`Imagen de "${draftKiosco.name}" guardada (${kb} KB).`);
+    }
+  };
+
+  const handleCreateKioscoCard = (kind: CardKind) => {
+    const newId = `kiosco-${kind}-${Date.now().toString(36)}`;
+    const isSpell = kind === 'hechizo';
+    const isDt = kind === 'dt';
+    const fresh: PlayerCardTemplate = {
+      id: newId,
+      clubId: isSpell ? 'hechizos' : isDt ? 'dt' : 'otros',
+      seasonId: isSpell ? 'kiosco-hechizos' : isDt ? 'kiosco-dt' : 'kiosco-otros',
+      numberInSeason: kioscoCards.length + 1,
+      name: isSpell
+        ? 'Nuevo Hechizo Táctico'
+        : isDt
+          ? 'Nuevo DT del Kiosco'
+          : 'Nuevo Jugador (Otros)',
+      position: isSpell
+        ? 'Hechizo Instantáneo'
+        : isDt
+          ? 'Director Técnico'
+          : 'Otros Clubes',
+      aura: isSpell ? 3 : isDt ? 1 : 7,
+      attack: isSpell || isDt ? 0 : 5,
+      defense: isSpell || isDt ? 0 : 4,
+      effect: 'E0',
+      effectDescription: isSpell
+        ? 'Efecto instantáneo del Kiosco.'
+        : isDt
+          ? 'Táctica Clásica (1 Aura): sumá +1 Armadura al DT o infligí 1 daño directo por turno.'
+          : EFFECT_CATALOG.E0.description,
+      rarity: isSpell ? 'rara' : isDt ? 'epica' : 'legendaria',
+      historicalNote: 'Carta especial incorporada desde el Editor del Kiosco.',
+      cardKind: kind,
+      isKioscoCard: true,
+      maxCopiesInDeck: 1,
+      kioscoPrice: isSpell ? 300 : isDt ? 350 : 450,
+      kioscoUnlockRule: { type: 'free', label: 'Compra libre' },
+      spellEffect: isSpell
+        ? { kind: 'buff_ally', value: 2, secondaryValue: 0, requiresTarget: 'ally' }
+        : undefined,
+    };
+    setSelectedKioscoId(newId);
+    setDraftKiosco(fresh);
+  };
+
+  const handleSaveDraftKiosco = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!draftKiosco || !draftKiosco.name.trim()) return;
+    const isSpell = draftKiosco.cardKind === 'hechizo';
+    const isDt = draftKiosco.cardKind === 'dt';
+    const spellStaysOnPitch =
+      isSpell &&
+      Boolean(
+        draftKiosco.spellEffect?.summonSelf ||
+          draftKiosco.attack > 0 ||
+          draftKiosco.defense > 0,
+      );
+    const updated: PlayerCardTemplate = {
+      ...draftKiosco,
+      name: draftKiosco.name.trim(),
+      isKioscoCard: true,
+      maxCopiesInDeck: 1,
+      clubId: isSpell ? 'hechizos' : isDt ? 'dt' : draftKiosco.clubId && draftKiosco.clubId !== 'arg' ? draftKiosco.clubId : 'otros',
+      seasonId: isSpell ? 'kiosco-hechizos' : isDt ? 'kiosco-dt' : 'kiosco-otros',
+      aura: isDt ? 1 : draftKiosco.aura,
+      attack: isDt || (isSpell && !spellStaysOnPitch) ? 0 : draftKiosco.attack,
+      defense: isDt || (isSpell && !spellStaysOnPitch) ? 0 : draftKiosco.defense,
+      effect: isSpell || isDt ? 'E0' : draftKiosco.effect,
+      effectDescription: isSpell
+        ? draftKiosco.effectDescription.trim() || 'Hechizo instantáneo.'
+        : isDt
+          ? draftKiosco.effectDescription.trim() ||
+            'Táctica Clásica (1 Aura): sumá +1 Armadura al DT o infligí 1 daño directo por turno.'
+          : EFFECT_CATALOG[draftKiosco.effect].description,
+      kioscoPrice: Math.max(0, Math.floor(draftKiosco.kioscoPrice ?? 300)),
+    };
+    const current = catalog.kioscoCards ?? [];
+    const exists = current.some((c) => c.id === updated.id);
+    const nextKioscoCards = exists
+      ? current.map((c) => (c.id === updated.id ? updated : c))
+      : [...current, updated];
+    await onSaveCatalog({ ...catalog, kioscoCards: nextKioscoCards });
+    setSelectedKioscoId(updated.id);
+    setDraftKiosco(updated);
+    notify(`Carta de Kiosco "${updated.name}" guardada.`);
+  };
+
+  const handleDeleteKioscoCard = async (cardId: string) => {
+    const nextList = (catalog.kioscoCards ?? []).filter((c) => c.id !== cardId);
+    await onSaveCatalog({ ...catalog, kioscoCards: nextList });
+    const nextSelected = nextList[0] ?? null;
+    setSelectedKioscoId(nextSelected?.id ?? '');
+    setDraftKiosco(nextSelected ? { ...nextSelected } : null);
+    notify('Carta eliminada del catálogo del Kiosco.');
+  };
+
+  const handleUploadKioscoPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !draftKiosco) return;
+    const dataUrl = await readFileAsDataUrl(file);
+    setCropSession({
+      sourceUrl: dataUrl,
+      title: draftKiosco.name,
+      mode: 'kiosco',
+    });
+  };
+
+  const handleUploadKioscoAudio = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !draftKiosco) return;
+    if (file.size > 900 * 1024) {
+      notify('El audio MP3 supera los 900 KB. Usá un recorte corto (2 a 5 seg).');
+      return;
+    }
+    const dataUrl = await readFileAsDataUrl(file);
+    const audioKey = `audio:${draftKiosco.id}`;
+    await onSavePhoto(audioKey, dataUrl);
+    const updated: PlayerCardTemplate = { ...draftKiosco, audioId: audioKey };
+    setDraftKiosco(updated);
+    const list = catalog.kioscoCards ?? [];
+    if (list.some((c) => c.id === updated.id)) {
+      await onSaveCatalog({
+        ...catalog,
+        kioscoCards: list.map((c) => (c.id === updated.id ? updated : c)),
+      });
+    }
+    notify(`Audio asignado a "${draftKiosco.name}" (${Math.max(1, Math.round(file.size / 1024))} KB).`);
   };
 
   const handleAddClub = async (e: React.FormEvent) => {
@@ -424,6 +596,10 @@ export const EditorScreen: React.FC<EditorScreenProps> = ({
       bulkClubFilter === 'all'
         ? catalog.players
         : catalog.players.filter((p) => p.clubId === bulkClubFilter);
+    const bulkKioscoPool =
+      bulkClubFilter === 'all'
+        ? kioscoCards
+        : kioscoCards.filter((k) => k.clubId === bulkClubFilter);
     const bulkCoachesPool =
       bulkClubFilter === 'all'
         ? catalog.coaches
@@ -433,6 +609,10 @@ export const EditorScreen: React.FC<EditorScreenProps> = ({
       ...bulkPlayersPool.map((p) => ({
         id: `player:${p.id}`,
         name: p.name,
+      })),
+      ...bulkKioscoPool.map((k) => ({
+        id: k.photoId || `player:${k.id}`,
+        name: k.name,
       })),
       ...bulkCoachesPool.map((c) => ({
         id: `coach:${c.id}`,
@@ -464,6 +644,14 @@ export const EditorScreen: React.FC<EditorScreenProps> = ({
     for (const row of bulkQueue) {
       if (row.targetPhotoKey) {
         await onSavePhoto(row.targetPhotoKey, row.dataUrl);
+        const dtMatch = kioscoCards.find(
+          (k) =>
+            k.cardKind === 'dt' &&
+            (k.photoId === row.targetPhotoKey || `player:${k.id}` === row.targetPhotoKey),
+        );
+        if (dtMatch) {
+          await onSavePhoto(`coach:${dtMatch.id}`, row.dataUrl);
+        }
       }
     }
     setBulkProcessing(false);
@@ -599,6 +787,11 @@ export const EditorScreen: React.FC<EditorScreenProps> = ({
               label: `Directores Técnicos (${catalog.coaches.length})`,
               icon: UserCheck,
             },
+            {
+              id: 'kiosco',
+              label: `Kiosco (Jugadores, DT y Hechizos) (${kioscoCards.length})`,
+              icon: Store,
+            },
             { id: 'clubs', label: 'Clubes y Temporadas', icon: ShieldPlus },
             { id: 'bulk_photos', label: 'Importar Fotos en Lote', icon: FolderUp },
           ] as const
@@ -608,6 +801,7 @@ export const EditorScreen: React.FC<EditorScreenProps> = ({
             <button
               key={tab.id}
               type="button"
+              data-testid={`editor-tab-${tab.id}`}
               onClick={() => setActiveTab(tab.id)}
               className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold border cursor-pointer ${
                 activeTab === tab.id
@@ -1102,6 +1296,779 @@ export const EditorScreen: React.FC<EditorScreenProps> = ({
           </div>
         )}
 
+        {/* TAB 2.5: KIOSCO (JUGADORES, DT Y HECHIZOS) */}
+        {activeTab === 'kiosco' && (
+          <div className="grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-6">
+            <div className="obsidian-panel rounded-2xl p-4 space-y-3 flex flex-col max-h-[76vh]">
+              <div className="grid grid-cols-3 gap-1.5">
+                <button
+                  type="button"
+                  data-testid="editor-kiosco-new-arg"
+                  onClick={() => handleCreateKioscoCard('player')}
+                  className="inline-flex items-center justify-center gap-1 px-2 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-stone-950 text-[11px] font-black cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Jugador
+                </button>
+                <button
+                  type="button"
+                  data-testid="editor-kiosco-new-dt"
+                  onClick={() => handleCreateKioscoCard('dt')}
+                  className="inline-flex items-center justify-center gap-1 px-2 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 text-[11px] font-black cursor-pointer"
+                >
+                  <UserCheck className="w-3.5 h-3.5" />
+                  DT
+                </button>
+                <button
+                  type="button"
+                  data-testid="editor-kiosco-new-spell"
+                  onClick={() => handleCreateKioscoCard('hechizo')}
+                  className="inline-flex items-center justify-center gap-1 px-2 py-2 rounded-lg bg-violet-500 hover:bg-violet-400 text-white text-[11px] font-black cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Hechizo
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto space-y-1.5 pr-1">
+                {kioscoCards.length === 0 && !draftKiosco ? (
+                  <div className="p-4 rounded-xl bg-zinc-950 border border-dashed border-zinc-700 text-xs text-zinc-300 space-y-2 leading-relaxed">
+                    <p className="font-bold text-amber-300">
+                      Vidriera del Kiosco vacía
+                    </p>
+                    <p>
+                      Usá los botones de arriba para crear cartas de Jugadores, DT o Hechizos y subir sus fotos.
+                    </p>
+                  </div>
+                ) : (
+                  kioscoCards.map((kc) => (
+                    <button
+                      key={kc.id}
+                      type="button"
+                      data-testid={`editor-kiosco-item-${kc.id}`}
+                      onClick={() => {
+                        setSelectedKioscoId(kc.id);
+                        setDraftKiosco({ ...kc });
+                      }}
+                      className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-left text-xs border cursor-pointer ${
+                        selectedKioscoId === kc.id
+                          ? theme.softBadge
+                          : 'bg-zinc-950 border-zinc-800 text-zinc-300 hover:border-zinc-700'
+                      }`}
+                    >
+                      <span className="font-semibold truncate inline-flex items-center gap-1.5">
+                        <span
+                          className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded ${
+                            kc.cardKind === 'hechizo'
+                              ? 'bg-violet-500/25 text-violet-200'
+                              : kc.cardKind === 'dt'
+                                ? 'bg-amber-500/25 text-amber-200'
+                                : 'bg-sky-500/25 text-sky-200'
+                          }`}
+                        >
+                          {kc.cardKind === 'hechizo'
+                            ? 'HEC'
+                            : kc.cardKind === 'dt'
+                              ? 'DT'
+                              : 'JUG'}
+                        </span>
+                        <span className="truncate">{kc.name}</span>
+                      </span>
+                      <span className="text-amber-300 font-bold tabular-nums ml-2 shrink-0">
+                        {kc.kioscoPrice ?? 0} M
+                      </span>
+                    </button>
+                  ))
+                )}
+              </div>
+            </div>
+
+            {draftKiosco ? (
+              <form
+                onSubmit={handleSaveDraftKiosco}
+                className="obsidian-panel rounded-2xl p-6 grid grid-cols-1 xl:grid-cols-[1fr_316px] gap-6"
+              >
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-zinc-300 mb-1">
+                        Nombre de la Carta
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={draftKiosco.name}
+                        onChange={(e) =>
+                          setDraftKiosco({ ...draftKiosco, name: e.target.value })
+                        }
+                        className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-sm text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-zinc-300 mb-1">
+                        Categoría en Kiosco
+                      </label>
+                      <select
+                        value={draftKiosco.cardKind ?? 'player'}
+                        onChange={(e) => {
+                          const nextKind = e.target.value as CardKind;
+                          setDraftKiosco({
+                            ...draftKiosco,
+                            cardKind: nextKind,
+                            clubId:
+                              nextKind === 'hechizo'
+                                ? 'hechizos'
+                                : nextKind === 'dt'
+                                  ? 'dt'
+                                  : 'otros',
+                            seasonId:
+                              nextKind === 'hechizo'
+                                ? 'kiosco-hechizos'
+                                : nextKind === 'dt'
+                                  ? 'kiosco-dt'
+                                  : 'kiosco-otros',
+                            position:
+                              nextKind === 'hechizo'
+                                ? 'Hechizo Instantáneo'
+                                : nextKind === 'dt'
+                                  ? 'Director Técnico'
+                                  : 'Otros Clubes',
+                            aura: nextKind === 'dt' ? 1 : draftKiosco.aura,
+                            attack:
+                              nextKind === 'hechizo' || nextKind === 'dt'
+                                ? 0
+                                : draftKiosco.attack,
+                            defense:
+                              nextKind === 'hechizo' || nextKind === 'dt'
+                                ? 0
+                                : draftKiosco.defense,
+                            spellEffect:
+                              nextKind === 'hechizo'
+                                ? draftKiosco.spellEffect ?? {
+                                    kind: 'buff_ally',
+                                    value: 2,
+                                    secondaryValue: 0,
+                                    requiresTarget: 'ally',
+                                  }
+                                : undefined,
+                          });
+                        }}
+                        className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-sm text-white"
+                      >
+                        <option value="player">Carta de Jugador (Otros)</option>
+                        <option value="dt">Carta de DT (Táctica Clásica)</option>
+                        <option value="hechizo">Carta de Hechizo</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div
+                    className={`grid grid-cols-2 gap-3 ${
+                      draftKiosco.cardKind === 'hechizo' &&
+                      (draftKiosco.spellEffect?.kind === 'heal_gol' ||
+                        draftKiosco.spellEffect?.kind === 'buff_ally' ||
+                        draftKiosco.spellEffect?.kind === 'buff_all_allies' ||
+                        draftKiosco.spellEffect?.kind === 'drain_gol')
+                        ? 'sm:grid-cols-5'
+                        : 'sm:grid-cols-4'
+                    }`}
+                  >
+                    <div>
+                      <label className="block text-xs font-semibold text-zinc-300 mb-1">
+                        Aura (1–10)
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={10}
+                        value={draftKiosco.aura}
+                        onChange={(e) =>
+                          setDraftKiosco({
+                            ...draftKiosco,
+                            aura: Math.max(1, Math.min(10, Number(e.target.value) || 1)),
+                          })
+                        }
+                        className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-sm text-white tabular-nums"
+                      />
+                    </div>
+
+                    {draftKiosco.cardKind === 'dt' ? (
+                      <div className="col-span-2 px-3 py-2 rounded-lg bg-amber-950/35 border border-amber-500/35 text-[11px] text-amber-200 flex items-center">
+                        Poder compartido: Táctica Clásica (1 Aura: +1 Armadura o 1 daño directo por turno).
+                      </div>
+                    ) : draftKiosco.cardKind !== 'hechizo' ? (
+                      <>
+                        <div>
+                          <label className="block text-xs font-semibold text-zinc-300 mb-1">
+                            Ataque (0–8)
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            max={8}
+                            value={draftKiosco.attack}
+                            onChange={(e) =>
+                              setDraftKiosco({
+                                ...draftKiosco,
+                                attack: Math.max(0, Math.min(8, Number(e.target.value) || 0)),
+                              })
+                            }
+                            className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-sm text-white tabular-nums"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-zinc-300 mb-1">
+                            Defensa (0–8)
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            max={8}
+                            value={draftKiosco.defense}
+                            onChange={(e) =>
+                              setDraftKiosco({
+                                ...draftKiosco,
+                                defense: Math.max(0, Math.min(8, Number(e.target.value) || 0)),
+                              })
+                            }
+                            className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-sm text-white tabular-nums"
+                          />
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div>
+                          <label className="block text-xs font-semibold text-zinc-300 mb-1">
+                            Efecto Hechizo
+                          </label>
+                          <select
+                            value={draftKiosco.spellEffect?.kind ?? 'buff_ally'}
+                            onChange={(e) => {
+                              const kind = e.target.value as SpellEffectKind;
+                              setDraftKiosco({
+                                ...draftKiosco,
+                                spellEffect: {
+                                  ...(draftKiosco.spellEffect ?? { value: 2 }),
+                                  kind,
+                                  requiresTarget:
+                                    kind === 'buff_ally'
+                                      ? 'ally'
+                                      : kind === 'damage_enemy_unit' ||
+                                          kind === 'silence_enemy_unit' ||
+                                          kind === 'bounce_enemy_unit' ||
+                                          kind === 'debuff_enemy_attack'
+                                        ? 'enemy'
+                                        : undefined,
+                                },
+                              });
+                            }}
+                            className="w-full px-2.5 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-xs text-white"
+                          >
+                            <option value="buff_ally">Potenciar Aliado</option>
+                            <option value="buff_all_allies">Potenciar Compañeros</option>
+                            <option value="heal_gol">Curar Gol del DT</option>
+                            <option value="gain_armor">Sumar Armadura al DT</option>
+                            <option value="damage_enemy_unit">Dañar Carta Rival</option>
+                            <option value="damage_all_units">Dañar a Todos en Cancha</option>
+                            <option value="damage_all_enemies">Dañar Solo Rivales en Cancha</option>
+                            <option value="damage_rival_dt">Dañar DT Rival</option>
+                            <option value="draw_cards">Robar Cartas</option>
+                            <option value="destroy_high_attack_units">Destruir 4+ ATQ Global</option>
+                            <option value="destroy_high_attack_enemy">Destruir Rival ATQ Alto</option>
+                            <option value="silence_enemy_unit">Anular Habilidad Rival</option>
+                            <option value="bounce_enemy_unit">Devolver Rival a la Mano</option>
+                            <option value="debuff_enemy_attack">Reducir ATQ a Rival</option>
+                            <option value="summon_juvenil">Convocar Juvenil Extra</option>
+                            <option value="drain_gol">Dañar DT y Curar Goles</option>
+                            <option value="grant_aura_coin">Dar Moneda (+1 Aura)</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-zinc-300 mb-1">
+                            {draftKiosco.spellEffect?.kind === 'destroy_high_attack_units' ||
+                            draftKiosco.spellEffect?.kind === 'destroy_high_attack_enemy'
+                              ? 'ATQ Mínimo'
+                              : draftKiosco.spellEffect?.kind === 'drain_gol'
+                                ? 'Daño al Rival'
+                                : draftKiosco.spellEffect?.kind === 'summon_juvenil'
+                                  ? 'ATQ Juvenil'
+                                  : 'Valor Hechizo'}
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={15}
+                            value={draftKiosco.spellEffect?.value ?? 2}
+                            onChange={(e) =>
+                              setDraftKiosco({
+                                ...draftKiosco,
+                                spellEffect: {
+                                  ...(draftKiosco.spellEffect ?? { kind: 'buff_ally', value: 2 }),
+                                  value: Math.max(1, Math.min(15, Number(e.target.value) || 1)),
+                                },
+                              })
+                            }
+                            className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-sm text-white tabular-nums"
+                          />
+                        </div>
+                        {(draftKiosco.spellEffect?.kind === 'heal_gol' ||
+                          draftKiosco.spellEffect?.kind === 'gain_armor' ||
+                          draftKiosco.spellEffect?.kind === 'damage_enemy_unit' ||
+                          draftKiosco.spellEffect?.kind === 'damage_all_enemies' ||
+                          draftKiosco.spellEffect?.kind === 'silence_enemy_unit' ||
+                          draftKiosco.spellEffect?.kind === 'debuff_enemy_attack' ||
+                          draftKiosco.spellEffect?.kind === 'summon_juvenil' ||
+                          draftKiosco.spellEffect?.kind === 'buff_ally' ||
+                          draftKiosco.spellEffect?.kind === 'buff_all_allies' ||
+                          draftKiosco.spellEffect?.kind === 'drain_gol') && (
+                          <div>
+                            <label className="block text-xs font-semibold text-zinc-300 mb-1">
+                              {draftKiosco.spellEffect?.kind === 'heal_gol' ||
+                              draftKiosco.spellEffect?.kind === 'gain_armor' ||
+                              draftKiosco.spellEffect?.kind === 'damage_enemy_unit' ||
+                              draftKiosco.spellEffect?.kind === 'silence_enemy_unit' ||
+                              draftKiosco.spellEffect?.kind === 'debuff_enemy_attack'
+                                ? 'Cartas Extra'
+                                : draftKiosco.spellEffect?.kind === 'drain_gol' ||
+                                    draftKiosco.spellEffect?.kind === 'damage_all_enemies'
+                                  ? 'Curar Goles'
+                                  : draftKiosco.spellEffect?.kind === 'summon_juvenil'
+                                    ? 'DEF Juvenil'
+                                    : '+Defensa Fija'}
+                            </label>
+                            <input
+                              type="number"
+                              min={0}
+                              max={10}
+                              value={draftKiosco.spellEffect?.secondaryValue ?? 0}
+                              onChange={(e) =>
+                                setDraftKiosco({
+                                  ...draftKiosco,
+                                  spellEffect: {
+                                    ...(draftKiosco.spellEffect ?? { kind: 'heal_gol', value: 4 }),
+                                    secondaryValue: Math.max(
+                                      0,
+                                      Math.min(10, Number(e.target.value) || 0),
+                                    ),
+                                  },
+                                })
+                              }
+                              className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-sm text-white tabular-nums"
+                            />
+                          </div>
+                        )}
+                      </>
+                    )}
+
+                    <div>
+                      <label className="block text-xs font-semibold text-zinc-300 mb-1">
+                        Precio (Monedas)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={5000}
+                        step={10}
+                        value={draftKiosco.kioscoPrice ?? 300}
+                        onChange={(e) =>
+                          setDraftKiosco({
+                            ...draftKiosco,
+                            kioscoPrice: Math.max(0, Number(e.target.value) || 0),
+                          })
+                        }
+                        className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-sm text-amber-300 font-bold tabular-nums"
+                      />
+                    </div>
+                  </div>
+
+                  {draftKiosco.cardKind === 'hechizo' && (
+                    <div className="p-3 rounded-xl bg-zinc-950/80 border border-violet-500/30 flex flex-wrap items-center justify-between gap-3">
+                      <label className="inline-flex items-center gap-2 text-xs font-semibold text-violet-200 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(
+                            draftKiosco.spellEffect?.summonSelf ||
+                              draftKiosco.attack > 0 ||
+                              draftKiosco.defense > 0,
+                          )}
+                          onChange={(e) => {
+                            const checked = e.target.checked;
+                            setDraftKiosco({
+                              ...draftKiosco,
+                              position: checked
+                                ? 'Hechizo · Jugador en Cancha'
+                                : 'Hechizo Instantáneo',
+                              attack: checked ? Math.max(1, draftKiosco.attack || 2) : 0,
+                              defense: checked ? Math.max(1, draftKiosco.defense || 2) : 0,
+                              spellEffect: {
+                                ...(draftKiosco.spellEffect ?? {
+                                  kind: 'buff_all_allies',
+                                  value: 1,
+                                }),
+                                summonSelf: checked,
+                              },
+                            });
+                          }}
+                          className="rounded border-violet-400 bg-zinc-900 text-violet-500"
+                        />
+                        Queda como carta en cancha al jugarse
+                      </label>
+                      {(draftKiosco.spellEffect?.summonSelf ||
+                        draftKiosco.attack > 0 ||
+                        draftKiosco.defense > 0) && (
+                        <div className="flex items-center gap-3">
+                          <label className="inline-flex items-center gap-1.5 text-xs text-zinc-300">
+                            ATQ
+                            <input
+                              type="number"
+                              min={0}
+                              max={8}
+                              value={draftKiosco.attack}
+                              onChange={(e) =>
+                                setDraftKiosco({
+                                  ...draftKiosco,
+                                  attack: Math.max(0, Math.min(8, Number(e.target.value) || 0)),
+                                })
+                              }
+                              className="w-16 px-2 py-1 rounded bg-zinc-900 border border-zinc-700 text-xs text-white tabular-nums"
+                            />
+                          </label>
+                          <label className="inline-flex items-center gap-1.5 text-xs text-zinc-300">
+                            DEF
+                            <input
+                              type="number"
+                              min={0}
+                              max={8}
+                              value={draftKiosco.defense}
+                              onChange={(e) =>
+                                setDraftKiosco({
+                                  ...draftKiosco,
+                                  defense: Math.max(0, Math.min(8, Number(e.target.value) || 0)),
+                                })
+                              }
+                              className="w-16 px-2 py-1 rounded bg-zinc-900 border border-zinc-700 text-xs text-white tabular-nums"
+                            />
+                          </label>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-zinc-300 mb-1">
+                        Rareza
+                      </label>
+                      <select
+                        value={draftKiosco.rarity}
+                        onChange={(e) =>
+                          setDraftKiosco({
+                            ...draftKiosco,
+                            rarity: e.target.value as Rarity,
+                          })
+                        }
+                        className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-xs text-white"
+                      >
+                        {(Object.keys(RARITY_LABELS) as Rarity[]).map((r) => (
+                          <option key={r} value={r}>
+                            {RARITY_LABELS[r]}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-zinc-300 mb-1">
+                        Modo de Desbloqueo
+                      </label>
+                      <select
+                        value={draftKiosco.kioscoUnlockRule?.type ?? 'free'}
+                        onChange={(e) => {
+                          const type = e.target.value as KioscoUnlockType;
+                          setDraftKiosco({
+                            ...draftKiosco,
+                            kioscoUnlockRule:
+                              type === 'free'
+                                ? { type: 'free', label: 'Compra libre' }
+                                : {
+                                    type,
+                                    targetValue:
+                                      draftKiosco.kioscoUnlockRule?.targetValue ?? 3,
+                                    clubId: draftKiosco.kioscoUnlockRule?.clubId,
+                                    label:
+                                      draftKiosco.kioscoUnlockRule?.label &&
+                                      draftKiosco.kioscoUnlockRule.label !== 'Compra libre'
+                                        ? draftKiosco.kioscoUnlockRule.label
+                                        : 'Lograr 3 victorias oficiales',
+                                  },
+                          });
+                        }}
+                        className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-xs text-white"
+                      >
+                        <option value="free">Compra Libre con Monedas</option>
+                        <option value="wins_total">Hazaña: Victorias Oficiales</option>
+                        <option value="tower_clears">Hazaña: Pisos en La Torre</option>
+                        <option value="story_clears">Hazaña: Décadas en Historia</option>
+                        <option value="story_club_complete">Hazaña: Club Completo en Historia</option>
+                        <option value="album_cards">Hazaña: Cartas en Álbum</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-zinc-300 mb-1">
+                        Posición / Etiqueta
+                      </label>
+                      <input
+                        type="text"
+                        value={draftKiosco.position}
+                        onChange={(e) =>
+                          setDraftKiosco({ ...draftKiosco, position: e.target.value })
+                        }
+                        className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-xs text-white"
+                      />
+                    </div>
+                  </div>
+
+                  {draftKiosco.kioscoUnlockRule &&
+                    draftKiosco.kioscoUnlockRule.type !== 'free' && (
+                    <div className="p-3 rounded-xl bg-zinc-950 border border-amber-500/30 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-amber-300 mb-1">
+                          Requisito visible de Hazaña
+                        </label>
+                        <input
+                          type="text"
+                          value={draftKiosco.kioscoUnlockRule.label ?? ''}
+                          onChange={(e) =>
+                            setDraftKiosco({
+                              ...draftKiosco,
+                              kioscoUnlockRule: {
+                                ...draftKiosco.kioscoUnlockRule!,
+                                label: e.target.value,
+                              },
+                            })
+                          }
+                          placeholder="Ej.: Ganar 5 partidos oficiales"
+                          className="w-full px-3 py-1.5 rounded bg-zinc-900 border border-zinc-700 text-xs text-white"
+                        />
+                      </div>
+                      {draftKiosco.kioscoUnlockRule.type === 'story_club_complete' ? (
+                        <div>
+                          <label className="block text-[11px] font-semibold text-amber-300 mb-1">
+                            Club requerido (ID)
+                          </label>
+                          <select
+                            value={draftKiosco.kioscoUnlockRule.clubId ?? 'nob'}
+                            onChange={(e) =>
+                              setDraftKiosco({
+                                ...draftKiosco,
+                                kioscoUnlockRule: {
+                                  ...draftKiosco.kioscoUnlockRule!,
+                                  clubId: e.target.value,
+                                },
+                              })
+                            }
+                            className="w-full px-3 py-1.5 rounded bg-zinc-900 border border-zinc-700 text-xs text-white"
+                          >
+                            {catalog.clubs
+                              .filter((c) => !c.towerOnly)
+                              .map((c) => (
+                                <option key={c.id} value={c.id}>
+                                  {c.name}
+                                </option>
+                              ))}
+                          </select>
+                        </div>
+                      ) : (
+                        <div>
+                          <label className="block text-[11px] font-semibold text-amber-300 mb-1">
+                            Meta numérica requerida
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={500}
+                            value={draftKiosco.kioscoUnlockRule.targetValue ?? 1}
+                            onChange={(e) =>
+                              setDraftKiosco({
+                                ...draftKiosco,
+                                kioscoUnlockRule: {
+                                  ...draftKiosco.kioscoUnlockRule!,
+                                  targetValue: Math.max(1, Number(e.target.value) || 1),
+                                },
+                              })
+                            }
+                            className="w-full px-3 py-1.5 rounded bg-zinc-900 border border-zinc-700 text-xs text-white tabular-nums"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {draftKiosco.cardKind === 'hechizo' || draftKiosco.cardKind === 'dt' ? (
+                    <div>
+                      <label className="block text-xs font-semibold text-zinc-300 mb-1">
+                        {draftKiosco.cardKind === 'dt'
+                          ? 'Descripción del DT (visible en carta)'
+                          : 'Descripción del Hechizo (visible en carta)'}
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={draftKiosco.effectDescription}
+                        onChange={(e) =>
+                          setDraftKiosco({
+                            ...draftKiosco,
+                            effectDescription: e.target.value,
+                          })
+                        }
+                        className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-xs text-white"
+                      />
+                    </div>
+                  ) : (
+                    <div>
+                      <label className="block text-xs font-semibold text-zinc-300 mb-1">
+                        Efecto de Juego
+                      </label>
+                      <select
+                        value={draftKiosco.effect}
+                        onChange={(e) =>
+                          setDraftKiosco({
+                            ...draftKiosco,
+                            effect: e.target.value as EffectCode,
+                          })
+                        }
+                        className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-xs text-white"
+                      >
+                        {(Object.keys(EFFECT_CATALOG) as EffectCode[]).map((code) => (
+                          <option key={code} value={code}>
+                            {code} — {EFFECT_CATALOG[code].name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  {/* Foto y Audio MP3 */}
+                  <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                    <label
+                      data-testid="editor-kiosco-upload-photo-btn"
+                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-white cursor-pointer"
+                    >
+                      <Upload className="w-4 h-4 text-amber-400" />
+                      Subir y Encuadrar Imagen
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleUploadKioscoPhoto}
+                        className="sr-only"
+                      />
+                    </label>
+
+                    {(() => {
+                      const effectiveAudio =
+                        (draftKiosco.audioId && photos[draftKiosco.audioId]) ||
+                        draftKiosco.spellEffect?.audioPath;
+                      return (
+                        <>
+                          <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-violet-500/40 text-xs font-semibold text-violet-200 cursor-pointer">
+                            <Music className="w-4 h-4 text-violet-400" />
+                            {effectiveAudio ? 'Cambiar Audio MP3' : 'Subir Audio MP3 (Opcional)'}
+                            <input
+                              type="file"
+                              accept="audio/*"
+                              onChange={handleUploadKioscoAudio}
+                              className="sr-only"
+                            />
+                          </label>
+
+                          {effectiveAudio && (
+                            <button
+                              type="button"
+                              data-testid="editor-kiosco-test-audio-btn"
+                              onClick={() => soundFx.playCustomAudio(effectiveAudio, true)}
+                              className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-emerald-500/40 text-xs font-semibold text-emerald-300 cursor-pointer"
+                            >
+                              <Volume2 className="w-3.5 h-3.5" />
+                              Probar Audio
+                            </button>
+                          )}
+                        </>
+                      );
+                    })()}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
+                    {(catalog.kioscoCards ?? []).some((c) => c.id === draftKiosco.id) ? (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteKioscoCard(draftKiosco.id)}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-rose-950/80 hover:bg-rose-900 border border-rose-500/40 text-xs font-semibold text-rose-200 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        Quitar del Kiosco
+                      </button>
+                    ) : (
+                      <span className="text-[11px] text-zinc-400">
+                        Borrador nuevo (todavía sin guardar)
+                      </span>
+                    )}
+
+                    <button
+                      type="submit"
+                      className={`inline-flex items-center gap-2 px-6 py-2.5 rounded-lg text-sm font-bold cursor-pointer ${theme.primaryBtn}`}
+                    >
+                      <Save className="w-4 h-4" />
+                      Guardar Carta en Kiosco
+                    </button>
+                  </div>
+                </div>
+
+                {/* Live Kiosco Card Preview */}
+                <div className="flex flex-col items-center justify-center gap-3 p-4 rounded-xl bg-zinc-950/70 border border-zinc-800">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                    {draftKiosco.cardKind === 'dt'
+                      ? 'Vista Previa DT Kiosco'
+                      : 'Vista Previa Kiosco (1 Copia Única)'}
+                  </span>
+                  <FootballCard
+                    size="lg"
+                    name={draftKiosco.name}
+                    position={draftKiosco.position}
+                    aura={draftKiosco.aura}
+                    attack={draftKiosco.attack}
+                    defense={draftKiosco.defense}
+                    effect={draftKiosco.effect}
+                    effectDescription={
+                      draftKiosco.cardKind === 'hechizo' || draftKiosco.cardKind === 'dt'
+                        ? draftKiosco.effectDescription
+                        : EFFECT_CATALOG[draftKiosco.effect].description
+                    }
+                    rarity={draftKiosco.rarity}
+                    cardKind={draftKiosco.cardKind}
+                    photoUrl={
+                      photos[draftKiosco.photoId || `player:${draftKiosco.id}`] ||
+                      (draftKiosco.cardKind === 'dt'
+                        ? photos[`coach:${draftKiosco.id}`] ||
+                          getClubAssets('dt').defaultCoachPortrait
+                        : getClubAssets('nob').defaultPlayerPortrait)
+                    }
+                    club={resolveCardClub(catalog, draftKiosco) ?? catalog.clubs[0]}
+                    showDescription
+                  />
+                </div>
+              </form>
+            ) : (
+              <div className="obsidian-panel rounded-2xl p-8 flex flex-col items-center justify-center text-center space-y-3">
+                <Store className="w-10 h-10 text-amber-400" />
+                <h2 className="font-display text-2xl font-bold text-white uppercase">
+                  Kiosco del Álbum Listo
+                </h2>
+                <p className="text-xs text-zinc-300 max-w-md leading-relaxed">
+                  Elegí una carta de la izquierda para editarla o cargar su foto y audio, o creá una nueva tocando "+ Jugador", "+ DT" o "+ Hechizo".
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* TAB 3: CLUBS & SEASONS */}
         {activeTab === 'clubs' && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -1232,10 +2199,15 @@ export const EditorScreen: React.FC<EditorScreenProps> = ({
                   onChange={(e) => setBulkClubFilter(e.target.value)}
                   className="px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-xs font-semibold text-white"
                 >
-                  <option value="all">Todos los clubes</option>
+                  <option value="all">Todos los clubes y Kiosco</option>
                   {catalog.clubs.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
+                    </option>
+                  ))}
+                  {KIOSCO_SPECIAL_CLUBS.map((sc) => (
+                    <option key={sc.id} value={sc.id}>
+                      {sc.name} (Kiosco)
                     </option>
                   ))}
                 </select>
@@ -1316,6 +2288,16 @@ export const EditorScreen: React.FC<EditorScreenProps> = ({
                               </option>
                             ))}
                           </optgroup>
+                          <optgroup label="Kiosco (Jugadores, DT y Hechizos)">
+                            {(bulkClubFilter === 'all'
+                              ? kioscoCards
+                              : kioscoCards.filter((k) => k.clubId === bulkClubFilter)
+                            ).map((k) => (
+                              <option key={k.id} value={k.photoId || `player:${k.id}`}>
+                                {k.name}
+                              </option>
+                            ))}
+                          </optgroup>
                           <optgroup label="Directores Técnicos">
                             {(bulkClubFilter === 'all'
                               ? catalog.coaches
@@ -1352,7 +2334,12 @@ export const EditorScreen: React.FC<EditorScreenProps> = ({
         <PhotoCropModal
           sourceUrl={cropSession.sourceUrl}
           title={cropSession.title}
-          mode={cropSession.mode}
+          mode={
+            cropSession.mode === 'coach' ||
+            (cropSession.mode === 'kiosco' && draftKiosco?.cardKind === 'dt')
+              ? 'coach'
+              : 'player'
+          }
           onCancel={() => setCropSession(null)}
           onConfirm={handleConfirmCrop}
         />

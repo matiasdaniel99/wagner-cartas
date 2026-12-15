@@ -22,6 +22,8 @@ import storyStadium2000sNight from '../assets/images/story_stadium_2000s_night_1
 import storyArchive2010sPresent from '../assets/images/story_archive_2010s_present_1795918027282.webp';
 import storyLockerRoomTunnel from '../assets/images/story_locker_room_tunnel_1795918026852.webp';
 import creatorWelcomeGenerations from '../assets/images/creator_welcome_generations_1795970221134.webp';
+import menuOakTable from '../assets/images/menu_oak_table_1796797352545.jpg';
+import deckBinderDesk from '../assets/images/deck_binder_desk_1796797352959.jpg';
 
 export const GAME_ASSETS = {
   stadiumMenuBg,
@@ -48,6 +50,8 @@ export const GAME_ASSETS = {
   storyArchive2010sPresent,
   storyLockerRoomTunnel,
   creatorWelcomeGenerations,
+  menuOakTable,
+  deckBinderDesk,
 } as const;
 
 export const GAME_ASSET_FILENAMES: Record<keyof typeof GAME_ASSETS, string> = {
@@ -75,6 +79,8 @@ export const GAME_ASSET_FILENAMES: Record<keyof typeof GAME_ASSETS, string> = {
   storyArchive2010sPresent: 'story_archive_2010s_present_1795918027282.webp',
   storyLockerRoomTunnel: 'story_locker_room_tunnel_1795918026852.webp',
   creatorWelcomeGenerations: 'creator_welcome_generations_1795970221134.webp',
+  menuOakTable: 'menu_oak_table_1796797352545.jpg',
+  deckBinderDesk: 'deck_binder_desk_1796797352959.jpg',
 };
 
 export interface ClubVisualAssets {

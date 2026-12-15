@@ -19,6 +19,7 @@ import {
   OperationType,
 } from '../firebase/firebaseClient';
 import { GameSettings, Profile } from '../types/game';
+import { normalizeKioscoProgress } from '../engine/kioscoEngine';
 import {
   buildCloudProfileCreatePayload,
   buildCloudProfileUpdateFields,
@@ -171,6 +172,7 @@ export async function fetchCloudProfiles(uid: string): Promise<Profile[]> {
           ? data.towerClearedSeasonIds
           : [],
         storyCampaign: data.storyCampaign ?? undefined,
+        kiosco: normalizeKioscoProgress(data.kiosco),
         tutorialCompleted: Boolean(data.tutorialCompleted),
         tutorialTrophyUnlocked: Boolean(data.tutorialTrophyUnlocked),
         stats: data.stats ?? {

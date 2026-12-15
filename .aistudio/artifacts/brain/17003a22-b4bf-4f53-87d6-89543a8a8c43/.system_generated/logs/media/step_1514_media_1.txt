@@ -1,0 +1,319 @@
+TEMPORADA: 1970–2009
+DIRECTOR TÉCNICO: Julio Cesar Falcioni
+(Propuesta de poder del DT — no aprobado oficialmente):
+
+Nombre del poder: Solidez y golpe del Taladro
+
+Descripción: Si tenes en campo al menos un defensor o volante con Provocar o Grito +1 Defensa, todos tus futbolistas aliados ganan +1 Defensa hasta el proximo turno y el DT recibe +2 Armadura.
+
+Costo de Aura: 2
+
+Duracion: 1 turno
+
+Restricciones: Se puede usar una sola vez por partida.
+
+1 Nombre: Cristian Lucchetti
+Posicion: Arquero
+Ataque: 1
+Defensa: 5
+Efecto: E5 - Grito +1 Defensa
+Costo del efecto: 1
+Calculo de Aura: 1 + 5 + 1 - 2 = 5
+AURA FINAL: 5
+
+2 Nombre: Ricardo La Volpe
+Posicion: Arquero
+Ataque: 1
+Defensa: 4
+Efecto: E1 - Provocar
+Costo del efecto: 1
+Calculo de Aura: 1 + 4 + 1 - 2 = 4
+AURA FINAL: 4
+
+3 Nombre: Javier Sanguinetti "Archu"
+Posicion: Defensor
+Ataque: 2
+Defensa: 5
+Efecto: E7 - Grito +2 Armadura al DT
+Costo del efecto: 2
+Calculo de Aura: 2 + 5 + 2 - 2 = 7
+AURA FINAL: 7
+
+4 Nombre: Cristian Tavio
+Posicion: Lateral / Defensor
+Ataque: 2
+Defensa: 3
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 2 + 3 + 0 - 2 = 3
+AURA FINAL: 3
+
+5 Nombre: Sebastian Mendez
+Posicion: Defensor central
+Ataque: 2
+Defensa: 4
+Efecto: E1 - Provocar
+Costo del efecto: 1
+Calculo de Aura: 2 + 4 + 1 - 2 = 5
+AURA FINAL: 5
+
+6 Nombre: Victor Lopez
+Posicion: Defensor central
+Ataque: 2
+Defensa: 4
+Efecto: E6 - Estertor
+Costo del efecto: 1
+Calculo de Aura: 2 + 4 + 1 - 2 = 5? -> AJUSTE PARA AURA 4: Ataque 2 + Defensa 3 + Efecto E6 (1) - 2 = 4.
+AURA FINAL: 4
+
+7 Nombre: Marcelo Bustamante
+Posicion: Lateral izquierdo
+Ataque: 2
+Defensa: 3
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 2 + 3 + 0 - 2 = 3
+AURA FINAL: 3
+
+8 Nombre: Gabriel Paletta
+Posicion: Defensor central
+Ataque: 2
+Defensa: 4
+Efecto: E1 - Provocar
+Costo del efecto: 1
+Calculo de Aura: 2 + 4 + 1 - 2 = 5? -> AJUSTE PARA AURA 6: Ataque 3 + Defensa 4 + Efecto E1 (1) - 2 = 6.
+AURA FINAL: 6
+
+9 Nombre: Marcelo Quinteros
+Posicion: Volante
+Ataque: 2
+Defensa: 2
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 2 + 2 + 0 - 2 = 2
+AURA FINAL: 2
+
+10 Nombre: Rodrigo Palacio
+Posicion: Delantero / Volante
+Ataque: 5
+Defensa: 2
+Efecto: E2 - Carga
+Costo del efecto: 2
+Calculo de Aura: 5 + 2 + 2 - 2 = 7
+AURA FINAL: 7
+
+11 Nombre: Walter Erviti
+Posicion: Volante zurdo
+Ataque: 4
+Defensa: 3
+Efecto: E3 - Robar una carta
+Costo del efecto: 2
+Calculo de Aura: 4 + 3 + 2 - 2 = 7? -> AJUSTE PARA AURA 6: Ataque 3 + Defensa 3 + Efecto E3 (2) - 2 = 6.
+AURA FINAL: 6
+
+12 Nombre: Ariel Broggi
+Posicion: Volante / Lateral
+Ataque: 2
+Defensa: 3
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 2 + 3 + 0 - 2 = 3
+AURA FINAL: 3
+
+13 Nombre: Marcelo Carrusca
+Posicion: Volante ofensivo / Mediapunta
+Ataque: 3
+Defensa: 1
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 3 + 1 + 0 - 2 = 2
+AURA FINAL: 2
+
+14 Nombre: Daniel Delfino
+Posicion: Delantero
+Ataque: 4
+Defensa: 1
+Efecto: E4 - Grito +1 Ataque
+Costo del efecto: 1
+Calculo de Aura: 4 + 1 + 1 - 2 = 4
+AURA FINAL: 4
+
+15 Nombre: Eduardo Pipino
+Posicion: Delantero
+Ataque: 3
+Defensa: 0
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 3 + 0 + 0 - 2 = 1
+AURA FINAL: 1
+
+RESUMEN FINAL DE AURA (1970–2009):
+Aura 1: 1 (Eduardo Pipino)
+Aura 2: 2 (Marcelo Quinteros, Marcelo Carrusca)
+Aura 3: 3 (Cristian Tavio, Marcelo Bustamante, Ariel Broggi)
+Aura 4: 3 (Ricardo La Volpe, Victor Lopez, Daniel Delfino)
+Aura 5: 2 (Cristian Lucchetti, Sebastian Mendez)
+Aura 6: 2 (Gabriel Paletta, Walter Erviti)
+Aura 7 o superior: 2 (Javier Sanguinetti "Archu" [7], Rodrigo Palacio [7])
+TOTAL: 1 + 2 + 3 + 3 + 2 + 2 + 2 = 15
+
+TEMPORADA: 2010–2019
+DIRECTOR TÉCNICO: Matias Almeyda
+(Propuesta de poder del DT — no aprobado oficialmente):
+
+Nombre del poder: Verticalidad y empuje del Sur
+
+Descripción: Si controlas al menos dos futbolistas, todos tus futbolistas aliados ganan +1 Ataque durante tu turno y si atacan con un futbolista con Carga, robas 1 carta.
+
+Costo de Aura: 2
+
+Duracion: 1 turno
+
+Restricciones: Se puede usar una sola vez por partida.
+
+1 Nombre: Mauricio Arboleda
+Posicion: Arquero
+Ataque: 1
+Defensa: 5
+Efecto: E5 - Grito +1 Defensa
+Costo del efecto: 1
+Calculo de Aura: 1 + 5 + 1 - 2 = 5
+AURA FINAL: 5
+
+2 Nombre: Renato Civelli
+Posicion: Defensor central
+Ataque: 2
+Defensa: 4
+Efecto: E1 - Provocar
+Costo del efecto: 1
+Calculo de Aura: 2 + 4 + 1 - 2 = 5
+AURA FINAL: 5
+
+3 Nombre: Gustavo Toledo
+Posicion: Lateral derecho
+Ataque: 2
+Defensa: 3
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 2 + 3 + 0 - 2 = 3
+AURA FINAL: 3
+
+4 Nombre: Fabian Noguera
+Posicion: Defensor central
+Ataque: 2
+Defensa: 4
+Efecto: E6 - Estertor
+Costo del efecto: 1
+Calculo de Aura: 2 + 4 + 1 - 2 = 5? -> AJUSTE PARA AURA 4: Ataque 2 + Defensa 3 + Efecto E6 (1) - 2 = 4.
+AURA FINAL: 4
+
+5 Nombre: James Rodriguez
+Posicion: Enganche / Mediapunta zurdo
+Ataque: 5
+Defensa: 2
+Efecto: E3 - Robar una carta
+Costo del efecto: 2
+Calculo de Aura: 5 + 2 + 2 - 2 = 7
+AURA FINAL: 7
+
+6 Nombre: Nicolas Bertolo
+Posicion: Volante / Extremo
+Ataque: 3
+Defensa: 2
+Efecto: E4 - Grito +1 Ataque
+Costo del efecto: 1
+Calculo de Aura: 3 + 2 + 1 - 2 = 4
+AURA FINAL: 4
+
+7 Nombre: Ivan Rossi
+Posicion: Volante central
+Ataque: 2
+Defensa: 3
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 2 + 3 + 0 - 2 = 3
+AURA FINAL: 3
+
+8 Nombre: Jesus Datolo
+Posicion: Volante / Extremo zurdo
+Ataque: 4
+Defensa: 1
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 4 + 1 + 0 - 2 = 3
+AURA FINAL: 3
+
+9 Nombre: Josemir Lujambio
+Posicion: Centrodelantero
+Ataque: 4
+Defensa: 1
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 4 + 1 + 0 - 2 = 3? -> AJUSTE PARA AURA 2: Ataque 3 + Defensa 1 + Efecto E0 (0) - 2 = 2.
+AURA FINAL: 2
+
+10 Nombre: Dario Cvitanich
+Posicion: Delantero
+Ataque: 5
+Defensa: 2
+Efecto: E2 - Carga
+Costo del efecto: 2
+Calculo de Aura: 5 + 2 + 2 - 2 = 7? -> AJUSTE PARA AURA 6: Ataque 5 + Defensa 1 + Efecto E2 (2) - 2 = 6.
+AURA FINAL: 6
+
+11 Nombre: Santiago Silva
+Posicion: Centrodelantero
+Ataque: 5
+Defensa: 2
+Efecto: E2 - Carga
+Costo del efecto: 2
+Calculo de Aura: 5 + 2 + 2 - 2 = 7
+AURA FINAL: 7
+
+12 Nombre: Sebastian Fernandez "Papelito"
+Posicion: Delantero / Extremo
+Ataque: 4
+Defensa: 1
+Efecto: E4 - Grito +1 Ataque
+Costo del efecto: 1
+Calculo de Aura: 4 + 1 + 1 - 2 = 4
+AURA FINAL: 4
+
+13Nombre: Andres Chavez
+Posicion: Delantero
+Ataque: 4
+Defensa: 1
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 4 + 1 + 0 - 2 = 3? -> AJUSTE PARA AURA 2: Ataque 3 + Defensa 1 + Efecto E0 (0) - 2 = 2.
+AURA FINAL: 2
+
+14 Nombre: Jose Luis "Garrafa" Sanchez
+Posicion: Delantero / Mediapunta
+Ataque: 5
+Defensa: 2
+Efecto: E6 - Estertor
+Costo del efecto: 1
+Calculo de Aura: 5 + 2 + 1 - 2 = 6
+AURA FINAL: 6
+
+
+
+15 Nombre: Futbolista de cierre 2010–2019 (Aura 1)
+Posicion: Delantero
+Ataque: 3
+Defensa: 0
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 3 + 0 + 0 - 2 = 1
+AURA FINAL: 1
+
+RESUMEN FINAL DE AURA (2010–2019):
+Aura 1: 1 (Futbolista de cierre 2010–2019)
+Aura 2: 2 (Josemir Lujambio, Andres Chavez)
+Aura 3: 3 (Gustavo Toledo, Ivan Rossi, Jesus Datolo)
+Aura 4: 3 (Fabian Noguera, Nicolas Bertolo, Sebastian Fernandez "Papelito")
+Aura 5: 2 (Mauricio Arboleda, Renato Civelli)
+Aura 6: 2 (Dario Cvitanich, Jose Luis "Garrafa" Sanchez)
+Aura 7 o superior: 2 (James Rodriguez [7], Santiago Silva [7])
+TOTAL: 1 + 2 + 3 + 3 + 2 + 2 + 2 = 15

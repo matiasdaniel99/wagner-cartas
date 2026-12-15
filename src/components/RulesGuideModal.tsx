@@ -202,7 +202,7 @@ export const TutorialAnatomyModal: React.FC<TutorialAnatomyModalProps> = ({
       <div className="rounded-xl bg-emerald-950/45 border border-emerald-400/40 px-3.5 py-2.5 flex items-center gap-2.5 text-xs text-emerald-100">
         <Flame className="w-5 h-5 text-amber-300 shrink-0" />
         <span>
-          <strong className="text-amber-200">Objetivo del partido:</strong> bajá los <strong className="text-white">Puntos de Gol del DT rival</strong> a 0 pateando directo al arco… ¡cuando no haya un defensor con <strong>Provocar</strong> cuidándolo!
+          <strong className="text-amber-200">Objetivo del partido:</strong> bajá los <strong className="text-white">Puntos de Gol del DT rival</strong> a 0 pateando directo al arco… ¡cuando no haya un defensor con <strong>Provocar</strong> cuidándolo! Además, en el <strong className="text-amber-200">Kiosco del Menú</strong> vas a encontrar cartas especiales, DTs y <strong className="text-white">cartas de hechizo</strong> con efectos distintos para tu mazo.
         </span>
       </div>
 

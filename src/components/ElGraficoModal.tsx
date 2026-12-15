@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Download, Home, RotateCcw, Share2, Sparkles, Trophy, X } from 'lucide-react';
+import { Coins, Download, Home, RotateCcw, Share2, Sparkles, Store, Trophy, X } from 'lucide-react';
 import { getClubAssets } from '../data/assets';
-import { CatalogData, MatchChronicle } from '../types/game';
+import { TrackedCardProgress } from '../engine/kioscoEngine';
+import { CatalogData, MatchChronicle, MatchCoinBreakdown } from '../types/game';
 import { downloadElGraficoPng } from '../utils/elGraficoExport';
 
 interface ElGraficoModalProps {
@@ -10,9 +11,16 @@ interface ElGraficoModalProps {
   photos: Record<string, string>;
   canClaimReward?: boolean;
   claimedRewardName?: string | null;
+  coinBreakdown?: MatchCoinBreakdown | null;
+  trackedProgress?: TrackedCardProgress | null;
+  claimableMilestonesCount?: number;
+  onOpenKiosco?: () => void;
   onOpenRewardPicker?: () => void;
   onRestartMatch?: () => void;
+  restartButtonLabel?: string;
+  restartButtonDisabled?: boolean;
   onExitToMenu?: () => void;
+  exitButtonLabel?: string;
   onClose?: () => void;
 }
 
@@ -21,9 +29,16 @@ export const ElGraficoModal: React.FC<ElGraficoModalProps> = ({
   photos,
   canClaimReward = false,
   claimedRewardName = null,
+  coinBreakdown = null,
+  trackedProgress = null,
+  claimableMilestonesCount = 0,
+  onOpenKiosco,
   onOpenRewardPicker,
   onRestartMatch,
+  restartButtonLabel,
+  restartButtonDisabled = false,
   onExitToMenu,
+  exitButtonLabel,
   onClose,
 }) => {
   const [exporting, setExporting] = useState(false);
@@ -260,6 +275,78 @@ export const ElGraficoModal: React.FC<ElGraficoModalProps> = ({
           </div>
         )}
 
+        {coinBreakdown && (
+          <div
+            data-testid="el-grafico-kiosco-summary"
+            className="rounded-xl bg-[#181022]/95 border border-[#d4af37]/60 px-4 py-3 text-xs text-amber-100 space-y-2 shadow-xl"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-display text-sm font-black uppercase tracking-wide text-amber-300">
+                <Coins className="w-4 h-4 text-amber-400 shrink-0" />
+                {coinBreakdown.totalAwarded > 0
+                  ? `+${coinBreakdown.totalAwarded} Monedas del Kiosco`
+                  : '0 Monedas ganadas en este modo'}
+              </div>
+              <span className="text-[11px] font-bold text-zinc-300">
+                {coinBreakdown.reasonLabel}
+              </span>
+            </div>
+
+            {coinBreakdown.eligible && coinBreakdown.totalAwarded > 0 ? (
+              <div className="flex flex-wrap gap-1.5">
+                <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-400/40 text-amber-200 text-[11px] font-semibold tabular-nums">
+                  Base partido: +{coinBreakdown.baseCoins}
+                </span>
+                {coinBreakdown.firstWinBonus > 0 && (
+                  <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 text-[11px] font-semibold tabular-nums">
+                    {coinBreakdown.firstWinLabel ?? 'Primera Victoria'}: +{coinBreakdown.firstWinBonus}
+                  </span>
+                )}
+                {coinBreakdown.storyClubBonus > 0 && (
+                  <span className="px-2 py-0.5 rounded bg-violet-500/15 border border-violet-400/40 text-violet-200 text-[11px] font-semibold tabular-nums">
+                    {coinBreakdown.storyClubLabel ?? 'Club Historia Completo'}: +{coinBreakdown.storyClubBonus}
+                  </span>
+                )}
+              </div>
+            ) : (
+              <p className="text-[11px] text-zinc-300">
+                {coinBreakdown.reasonLabel}
+              </p>
+            )}
+
+            {(trackedProgress || claimableMilestonesCount > 0) && (
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-white/10">
+                <div className="text-[11px] text-zinc-200">
+                  {trackedProgress ? (
+                    <span>
+                      Seguimiento <strong className="text-amber-300">{trackedProgress.card.name}</strong>:{' '}
+                      {trackedProgress.readyToRedeem
+                        ? '¡Lista para canjear en el Kiosco!'
+                        : `${trackedProgress.coins}/${trackedProgress.price} Monedas`}
+                    </span>
+                  ) : (
+                    <span>
+                      Tenés <strong className="text-emerald-300">{claimableMilestonesCount}</strong>{' '}
+                      {claimableMilestonesCount === 1 ? 'hito listo' : 'hitos listos'} para reclamar.
+                    </span>
+                  )}
+                </div>
+                {onOpenKiosco && (
+                  <button
+                    type="button"
+                    data-testid="el-grafico-open-kiosco-btn"
+                    onClick={onOpenKiosco}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 text-[11px] font-black uppercase tracking-wider cursor-pointer"
+                  >
+                    <Store className="w-3.5 h-3.5" />
+                    Ir al Kiosco
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Modal Action Strip */}
         <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-center gap-2.5">
           {canClaimReward && !claimedRewardName && onOpenRewardPicker && (
@@ -288,22 +375,25 @@ export const ElGraficoModal: React.FC<ElGraficoModalProps> = ({
           {onRestartMatch && (
             <button
               type="button"
+              disabled={restartButtonDisabled}
               onClick={onRestartMatch}
-              className="inline-flex items-center justify-center gap-2 px-4 py-3 min-h-[44px] rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-display text-sm font-bold uppercase tracking-wider shadow-xl cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 px-4 py-3 min-h-[44px] rounded-xl bg-amber-500 hover:bg-amber-400 disabled:bg-amber-900/70 disabled:text-amber-200 text-black font-display text-sm font-bold uppercase tracking-wider shadow-xl cursor-pointer disabled:cursor-default"
             >
               <RotateCcw className="w-4 h-4 shrink-0" />
-              Jugar Revancha
+              {restartButtonLabel ?? 'Jugar Revancha'}
             </button>
           )}
 
           {onExitToMenu && (
             <button
               type="button"
+              data-testid="el-grafico-exit-btn"
               onClick={onExitToMenu}
               className="inline-flex items-center justify-center gap-2 px-4 py-3 min-h-[44px] rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-100 font-display text-sm font-bold uppercase tracking-wider shadow-xl cursor-pointer"
             >
               <Home className="w-4 h-4 shrink-0" />
-              {chronicle.mode === 'historia' ? 'Volver a la Historia' : 'Menú Principal'}
+              {exitButtonLabel ??
+                (chronicle.mode === 'historia' ? 'Volver a la Historia' : 'Menú Principal')}
             </button>
           )}
 

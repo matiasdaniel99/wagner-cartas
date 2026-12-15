@@ -1,10 +1,12 @@
 import {
   CustomDeck,
+  KioscoProgress,
   MatchChronicle,
   MatchHistoryEntry,
   Profile,
   StoryCampaignProgress,
 } from '../types/game';
+import { normalizeKioscoProgress } from '../engine/kioscoEngine';
 
 function uniqueStrings(list: string[], maxLen: number): string[] {
   const seen = new Set<string>();
@@ -89,6 +91,30 @@ function sanitizeStoryCampaign(
   return cleaned;
 }
 
+function sanitizeKioscoProgress(raw?: KioscoProgress): KioscoProgress {
+  const norm = normalizeKioscoProgress(raw);
+  const coins = Math.min(1000000, sanitizeNonNegInt(norm.coins));
+  const totalCoinsEarned = Math.min(
+    1000000,
+    Math.max(coins, sanitizeNonNegInt(norm.totalCoinsEarned)),
+  );
+  const sanitized: KioscoProgress = {
+    coins,
+    totalCoinsEarned,
+    firstWinHistoriaIds: uniqueStrings(norm.firstWinHistoriaIds, 120),
+    firstWinTorreIds: uniqueStrings(norm.firstWinTorreIds, 120),
+    claimedStoryClubIds: uniqueStrings(norm.claimedStoryClubIds, 30),
+    claimedMilestoneIds: uniqueStrings(norm.claimedMilestoneIds, 40),
+    ownedKioscoCardIds: uniqueStrings(norm.ownedKioscoCardIds, 200),
+    matchesSinceLaunch: Math.min(100000, sanitizeNonNegInt(norm.matchesSinceLaunch)),
+    winsSinceLaunch: Math.min(100000, sanitizeNonNegInt(norm.winsSinceLaunch)),
+  };
+  if (typeof norm.trackedCardId === 'string' && norm.trackedCardId.trim().length > 0) {
+    sanitized.trackedCardId = norm.trackedCardId.trim().slice(0, 64);
+  }
+  return sanitized;
+}
+
 export interface CloudProfileDocumentPayload {
   uid: string;
   id: string;
@@ -104,6 +130,7 @@ export interface CloudProfileDocumentPayload {
   activeDeckId: string;
   towerClearedSeasonIds: string[];
   storyCampaign?: StoryCampaignProgress;
+  kiosco?: KioscoProgress;
   tutorialCompleted: boolean;
   tutorialTrophyUnlocked: boolean;
   stats: {
@@ -133,11 +160,12 @@ export function buildCloudProfileUpdateFields(
     name: normalizedName,
     clubId: sanitizeId(profile.clubId, 'nob', 32),
     seasonId: sanitizeId(profile.seasonId, 'nob-1990', 48),
-    unlockedCardIds: uniqueStrings(profile.unlockedCardIds ?? [], 700),
+    unlockedCardIds: uniqueStrings(profile.unlockedCardIds ?? [], 1200),
     unlockedCoachIds: uniqueStrings(profile.unlockedCoachIds ?? [], 60),
     decks: safeDecks,
     activeDeckId,
-    towerClearedSeasonIds: uniqueStrings(profile.towerClearedSeasonIds ?? [], 60),
+    towerClearedSeasonIds: uniqueStrings(profile.towerClearedSeasonIds ?? [], 120),
+    kiosco: sanitizeKioscoProgress(profile.kiosco),
     tutorialCompleted: Boolean(profile.tutorialCompleted),
     tutorialTrophyUnlocked: Boolean(profile.tutorialTrophyUnlocked),
     stats: {
@@ -227,6 +255,57 @@ function mergeStoryCampaign(
   };
 }
 
+function mergeKioscoProgress(
+  localRaw: KioscoProgress | undefined,
+  cloudRaw: KioscoProgress | undefined,
+  preferCloudMeta: boolean,
+): KioscoProgress {
+  const local = normalizeKioscoProgress(localRaw);
+  const cloud = normalizeKioscoProgress(cloudRaw);
+  const primary = preferCloudMeta ? cloud : local;
+  const secondary = preferCloudMeta ? local : cloud;
+
+  const totalCoinsEarned = Math.max(local.totalCoinsEarned, cloud.totalCoinsEarned);
+  const extraEarnedFromSecondary = Math.max(
+    0,
+    secondary.totalCoinsEarned - primary.totalCoinsEarned,
+  );
+  const coins = Math.min(totalCoinsEarned, primary.coins + extraEarnedFromSecondary);
+
+  const merged: KioscoProgress = {
+    coins,
+    totalCoinsEarned,
+    firstWinHistoriaIds: uniqueStrings(
+      [...local.firstWinHistoriaIds, ...cloud.firstWinHistoriaIds],
+      120,
+    ),
+    firstWinTorreIds: uniqueStrings(
+      [...local.firstWinTorreIds, ...cloud.firstWinTorreIds],
+      120,
+    ),
+    claimedStoryClubIds: uniqueStrings(
+      [...local.claimedStoryClubIds, ...cloud.claimedStoryClubIds],
+      30,
+    ),
+    claimedMilestoneIds: uniqueStrings(
+      [...local.claimedMilestoneIds, ...cloud.claimedMilestoneIds],
+      40,
+    ),
+    ownedKioscoCardIds: uniqueStrings(
+      [...local.ownedKioscoCardIds, ...cloud.ownedKioscoCardIds],
+      200,
+    ),
+    matchesSinceLaunch: Math.max(local.matchesSinceLaunch, cloud.matchesSinceLaunch),
+    winsSinceLaunch: Math.max(local.winsSinceLaunch, cloud.winsSinceLaunch),
+  };
+
+  const tracked = primary.trackedCardId ?? secondary.trackedCardId;
+  if (tracked) {
+    merged.trackedCardId = tracked;
+  }
+  return merged;
+}
+
 export function mergeSingleProfile(local: Profile, cloud: Profile): Profile {
   const localTs = Date.parse(local.updatedAt || '') || 0;
   const cloudTs = Date.parse(cloud.updatedAt || '') || 0;
@@ -255,6 +334,7 @@ export function mergeSingleProfile(local: Profile, cloud: Profile): Profile {
     .slice(0, 10);
 
   const mergedStory = mergeStoryCampaign(local.storyCampaign, cloud.storyCampaign);
+  const mergedKiosco = mergeKioscoProgress(local.kiosco, cloud.kiosco, preferCloudMeta);
 
   return {
     ...primary,
@@ -267,7 +347,7 @@ export function mergeSingleProfile(local: Profile, cloud: Profile): Profile {
     updatedAt: preferCloudMeta ? cloud.updatedAt : local.updatedAt,
     unlockedCardIds: uniqueStrings(
       [...(local.unlockedCardIds ?? []), ...(cloud.unlockedCardIds ?? [])],
-      700,
+      1200,
     ),
     unlockedCoachIds: uniqueStrings(
       [...(local.unlockedCoachIds ?? []), ...(cloud.unlockedCoachIds ?? [])],
@@ -275,13 +355,22 @@ export function mergeSingleProfile(local: Profile, cloud: Profile): Profile {
     ),
     towerClearedSeasonIds: uniqueStrings(
       [...(local.towerClearedSeasonIds ?? []), ...(cloud.towerClearedSeasonIds ?? [])],
-      60,
+      120,
     ),
     storyCampaign: mergedStory,
+    kiosco: mergedKiosco,
     tutorialCompleted: Boolean(local.tutorialCompleted || cloud.tutorialCompleted),
     tutorialTrophyUnlocked: Boolean(
       local.tutorialTrophyUnlocked || cloud.tutorialTrophyUnlocked,
     ),
+    ...(local.menuTourCompleted !== undefined || cloud.menuTourCompleted !== undefined
+      ? {
+          menuTourCompleted:
+            local.menuTourCompleted === true || cloud.menuTourCompleted === true
+              ? true
+              : (local.menuTourCompleted ?? cloud.menuTourCompleted),
+        }
+      : {}),
     stats: {
       matchesPlayed: Math.max(
         local.stats?.matchesPlayed ?? 0,
@@ -329,11 +418,23 @@ export function mergeLocalAndCloudProfiles(
     } else if (loc && cld) {
       const merged = mergeSingleProfile(loc, cld);
       mergedProfiles.push(merged);
+      const cloudKiosco = normalizeKioscoProgress(cld.kiosco);
+      const mergedKiosco = normalizeKioscoProgress(merged.kiosco);
+      const kioscoChanged =
+        mergedKiosco.coins !== cloudKiosco.coins ||
+        mergedKiosco.totalCoinsEarned > cloudKiosco.totalCoinsEarned ||
+        mergedKiosco.ownedKioscoCardIds.length > cloudKiosco.ownedKioscoCardIds.length ||
+        mergedKiosco.claimedMilestoneIds.length > cloudKiosco.claimedMilestoneIds.length ||
+        mergedKiosco.firstWinHistoriaIds.length > cloudKiosco.firstWinHistoriaIds.length ||
+        mergedKiosco.firstWinTorreIds.length > cloudKiosco.firstWinTorreIds.length ||
+        mergedKiosco.claimedStoryClubIds.length > cloudKiosco.claimedStoryClubIds.length ||
+        mergedKiosco.trackedCardId !== cloudKiosco.trackedCardId;
       const cloudNeedsUpdate =
         merged.unlockedCardIds.length > cld.unlockedCardIds.length ||
         (merged.unlockedCoachIds?.length ?? 0) > (cld.unlockedCoachIds?.length ?? 0) ||
         merged.towerClearedSeasonIds.length > cld.towerClearedSeasonIds.length ||
         merged.stats.matchesPlayed > cld.stats.matchesPlayed ||
+        kioscoChanged ||
         (Date.parse(loc.updatedAt || '') || 0) > (Date.parse(cld.updatedAt || '') || 0);
       if (cloudNeedsUpdate) {
         profilesToUpload.push(merged);

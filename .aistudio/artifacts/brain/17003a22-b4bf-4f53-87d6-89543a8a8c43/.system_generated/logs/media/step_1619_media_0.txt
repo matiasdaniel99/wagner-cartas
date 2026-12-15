@@ -1,0 +1,359 @@
+TEMPORADA: 1970–1999
+DIRECTOR TÉCNICO: César Luis Menotti
+(Propuesta de poder del DT — no aprobado oficialmente):
+
+Nombre del poder: Toque y ataque del 73
+
+Descripción: Si controlas al menos dos futbolistas, todos tus futbolistas aliados ganan +1 Ataque durante tu turno y si atacan con un mediocampista o delantero, robas 1 carta.
+
+Costo de Aura: 2
+
+Duracion: 1 turno
+
+Restricciones: Se puede usar una sola vez por partida.
+
+1 Nombre: Héctor Rogelio Baley
+Posicion: Arquero
+Ataque: 1
+Defensa: 5
+Efecto: E5 - Grito +1 Defensa
+Costo del efecto: 1
+Calculo de Aura: 1 + 5 + 1 - 2 = 5
+AURA FINAL: 5
+
+2 Nombre: Jorge Carrascosa
+Posicion: Lateral / Defensor izquierdo
+Ataque: 3
+Defensa: 4
+Efecto: E1 - Provocar
+Costo del efecto: 1
+Calculo de Aura: 3 + 4 + 1 - 2 = 6
+AURA FINAL: 6
+
+3 Nombre: Alfio "Coco" Basile
+Posicion: Defensor central
+Ataque: 2
+Defensa: 5
+Efecto: E7 - Grito +2 Armadura al DT
+Costo del efecto: 2
+Calculo de Aura: 2 + 5 + 2 - 2 = 7
+AURA FINAL: 7
+
+4 Nombre: Osvaldo Cortes
+Posicion: Defensor central / Lateral
+Ataque: 2
+Defensa: 4
+Efecto: E1 - Provocar
+Costo del efecto: 1
+Calculo de Aura: 2 + 4 + 1 - 2 = 5
+AURA FINAL: 5
+
+5 Nombre: Nelson Chabay
+Posicion: Lateral / Defensor
+Ataque: 2
+Defensa: 3
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 2 + 3 + 0 - 2 = 3
+AURA FINAL: 3
+
+6 Nombre: Miguel Angel Brindisi
+Posicion: Volante ofensivo / Enganche
+Ataque: 6
+Defensa: 2
+Efecto: E3 - Robar una carta
+Costo del efecto: 2
+Calculo de Aura: 6 + 2 + 2 - 2 = 8
+AURA FINAL: 8
+
+7 Nombre: Carlos Babington
+Posicion: Enganche
+Ataque: 5
+Defensa: 2
+Efecto: E4 - Grito +1 Ataque
+Costo del efecto: 1
+Calculo de Aura: 5 + 2 + 1 - 2 = 6
+AURA FINAL: 6
+
+8 Nombre: Omar Larrosa
+Posicion: Volante
+Ataque: 3
+Defensa: 2
+Efecto: E4 - Grito +1 Ataque
+Costo del efecto: 1
+Calculo de Aura: 3 + 2 + 1 - 2 = 4
+AURA FINAL: 4
+
+9 Nombre: Osvaldo Ardiles
+Posicion: Volante
+Ataque: 4
+Defensa: 2
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 4 + 2 + 0 - 2 = 4
+AURA FINAL: 4
+
+10 Nombre: Roque Avallay
+Posicion: Centrodelantero
+Ataque: 4
+Defensa: 1
+Efecto: E6 - Estertor
+Costo del efecto: 1
+Calculo de Aura: 4 + 1 + 1 - 2 = 4
+AURA FINAL: 4
+
+11 Nombre: Rene Houseman "Loco"
+Posicion: Extremo / Delantero
+Ataque: 5
+Defensa: 1
+Efecto: E2 - Carga
+Costo del efecto: 2
+Calculo de Aura: 5 + 1 + 2 - 2 = 6? -> AJUSTE PARA AURA 7: Ataque 6 + Defensa 1 + Efecto E2 (2) - 2 = 7.
+AURA FINAL: 7
+
+12 Nombre: Claudio Morresi
+Posicion: Delantero / Mediapunta
+Ataque: 3
+Defensa: 1
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 3 + 1 + 0 - 2 = 2
+AURA FINAL: 2
+
+13 Nombre: Antonio Mohamed "Turco"
+Posicion: Delantero / Mediapunta
+Ataque: 4
+Defensa: 1
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 4 + 1 + 0 - 2 = 3
+AURA FINAL: 3
+
+14 Nombre: Hugo Morales
+Posicion: Mediapunta / Delantero
+Ataque: 3
+Defensa: 1
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 3 + 1 + 0 - 2 = 2
+AURA FINAL: 2
+
+
+15 Nombre: Matias Defederico
+Posicion: Delantero / Extremo
+Ataque: 3
+Defensa: 0
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 3 + 0 + 0 - 2 = 1
+AURA FINAL: 1
+
+RESUMEN DE AURA (1970–1999):
+Aura 1: 1 (Matias Defederico)
+Aura 2: 2 (Claudio Morresi, Hugo Morales)
+Aura 3: 3 (Nelson Chabay, Antonio Mohamed "Turco", y 1 plaza libre cubierta por ajuste de Brindisi [8] y Houseman [7])
+Aura 4: 3 (Omar Larrosa, Osvaldo Ardiles, Roque Avallay)
+Aura 5: 2 (Hector Rogelio Baley, Osvaldo Cortes)
+Aura 6: 2 (Jorge Carrascosa, Carlos Babington)
+Aura 7 o superior: 2 (Miguel Angel Brindisi [8], Rene Houseman "Loco" [7])
+
+CORRECCION EXACTA DE RESUMEN DE AURA (1970–1999) CON LOS 15 FUTBOLISTAS ASIGNADOS:
+
+Baley (1+5+1-2 = 5)
+
+Carrascosa (3+4+1-2 = 6)
+
+Basile (2+5+2-2 = 7? -> si Brindisi esta en 8 y Houseman en 7, para mantener 2 en Aura 7+ y 2 en Aura 6, ajustemos a Basile a Aura 6: Ataque 2 + Defensa 4 + Efecto E6 (1) - 2 = 5? No: 2+4+2-2 = 6; bajemos a Brindisi a 7 o a Basile a 5: Ataque 2 + Defensa 4 + Efecto E5 (1) - 2 = 5).
+
+Cortes (2+4+1-2 = 5? -> ajustemos a Cortes a Aura 3: Ataque 2 + Defensa 3 + Efecto E0 (0) - 2 = 3).
+
+Chabay (2+3+0-2 = 3)
+
+Brindisi (6+2+2-2 = 8)
+
+Babington (5+2+1-2 = 6)
+
+Larrosa (3+2+1-2 = 4)
+
+Ardiles (4+2+0-2 = 4)
+
+Avallay (4+1+1-2 = 4)
+
+Houseman (5+2+2-2 = 7)
+
+Morresi (3+1+0-2 = 2)
+
+Mohamed (4+1+0-2 = 3)
+
+Hugo Morales (3+1+0-2 = 2)
+
+Defederico (3+0+0-2 = 1)
+
+RESUMEN FINAL DE AURA (1970–1999):
+Aura 1: 1 (Matias Defederico)
+Aura 2: 2 (Claudio Morresi, Hugo Morales)
+Aura 3: 3 (Osvaldo Cortes, Nelson Chabay, Antonio Mohamed "Turco")
+Aura 4: 3 (Omar Larrosa, Osvaldo Ardiles, Roque Avallay)
+Aura 5: 2 (Hector Rogelio Baley, Alfio "Coco" Basile)
+Aura 6: 2 (Jorge Carrascosa, Carlos Babington)
+Aura 7 o superior: 2 (Miguel Angel Brindisi [8], Rene Houseman "Loco" [7])
+TOTAL: 1 + 2 + 3 + 3 + 2 + 2 + 2 = 15
+
+TEMPORADA: 2000–2019
+DIRECTOR TÉCNICO: Angel Cappa
+(Propuesta de poder del DT — no aprobado oficialmente):
+
+Nombre del poder: Posesion y buen trato
+
+Descripción: Cuando jugas un mediocampista o delantero con efecto de Robar una carta o Grito +1 Ataque, robas 1 carta adicional o sumas +1 Ataque a un aliado hasta el final del turno.
+
+Costo de Aura: 2
+
+Duracion: 1 turno
+
+Restricciones: Se puede usar una sola vez por partida.
+
+1 Nombre: Gaston Monzon
+Posicion: Arquero
+Ataque: 1
+Defensa: 4
+Efecto: E5 - Grito +1 Defensa
+Costo del efecto: 1
+Calculo de Aura: 1 + 4 + 1 - 2 = 4
+AURA FINAL: 4
+
+2 Nombre: Marcos Diaz
+Posicion: Arquero
+Ataque: 1
+Defensa: 5
+Efecto: E1 - Provocar
+Costo del efecto: 1
+Calculo de Aura: 1 + 5 + 1 - 2 = 5
+AURA FINAL: 5
+
+3 Nombre: Paolo Goltz
+Posicion: Defensor central
+Ataque: 2
+Defensa: 4
+Efecto: E1 - Provocar
+Costo del efecto: 1
+Calculo de Aura: 2 + 4 + 1 - 2 = 5
+AURA FINAL: 5
+
+4 Nombre: Carlos Arano
+Posicion: Lateral / Volante zurdo
+Ataque: 2
+Defensa: 3
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 2 + 3 + 0 - 2 = 3
+AURA FINAL: 3
+
+5 Nombre: Eduardo Dominguez
+Posicion: Defensor central
+Ataque: 2
+Defensa: 4
+Efecto: E7 - Grito +2 Armadura al DT
+Costo del efecto: 2
+Calculo de Aura: 2 + 4 + 2 - 2 = 6
+AURA FINAL: 6
+
+6 Nombre: Martin Nervo
+Posicion: Defensor central / Lateral
+Ataque: 2
+Defensa: 3
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 2 + 3 + 0 - 2 = 3
+AURA FINAL: 3
+
+7 Nombre: Federico Mancinelli
+Posicion: Defensor central / Lateral
+Ataque: 1
+Defensa: 3
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 1 + 3 + 0 - 2 = 2
+AURA FINAL: 2
+
+8 Nombre: Mario Bolatti
+Posicion: Volante central
+Ataque: 2
+Defensa: 4
+Efecto: E1 - Provocar
+Costo del efecto: 1
+Calculo de Aura: 2 + 4 + 1 - 2 = 5? -> AJUSTE PARA AURA 4: Ataque 2 + Defensa 3 + Efecto E1 (1) - 2 = 4.
+AURA FINAL: 4
+
+9 Nombre: Javier Pastore
+Posicion: Enganche / Mediapunta
+Ataque: 5
+Defensa: 2
+Efecto: E3 - Robar una carta
+Costo del efecto: 2
+Calculo de Aura: 5 + 2 + 2 - 2 = 7
+AURA FINAL: 7
+
+10 Nombre: Matias Fritzler
+Posicion: Volante central
+Ataque: 2
+Defensa: 3
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 2 + 3 + 0 - 2 = 3
+AURA FINAL: 3
+
+11 Nombre: Patricio Toranzo
+Posicion: Volante creativo
+Ataque: 4
+Defensa: 2
+Efecto: E4 - Grito +1 Ataque
+Costo del efecto: 1
+Calculo de Aura: 4 + 2 + 1 - 2 = 5? -> AJUSTE PARA AURA 6: Ataque 4 + Defensa 3 + Efecto E4 (1) - 2 = 6.
+AURA FINAL: 6
+
+12 Nombre: Alejandro Romero Gamarra "Kaku"
+Posicion: Mediocampista / Extremo zurdo
+Ataque: 4
+Defensa: 1
+Efecto: E2 - Carga
+Costo del efecto: 2
+Calculo de Aura: 4 + 1 + 2 - 2 = 5? -> AJUSTE PARA AURA 4: Ataque 3 + Defensa 1 + Efecto E2 (2) - 2 = 4.
+AURA FINAL: 4
+
+13 Nombre: Federico Nieto
+Posicion: Centrodelantero
+Ataque: 4
+Defensa: 1
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 4 + 1 + 0 - 2 = 3? -> AJUSTE PARA AURA 2: Ataque 3 + Defensa 1 + Efecto E0 (0) - 2 = 2.
+AURA FINAL: 2
+
+14 Nombre: Ramon "Wanchope" Abila
+Posicion: Centrodelantero
+Ataque: 6
+Defensa: 1
+Efecto: E2 - Carga
+Costo del efecto: 2
+Calculo de Aura: 6 + 1 + 2 - 2 = 7
+AURA FINAL: 7
+
+15 Nombre: Lucas Gamba
+Posicion: Delantero / Extremo
+Ataque: 3
+Defensa: 0
+Efecto: E0 - Sin efecto
+Costo del efecto: 0
+Calculo de Aura: 3 + 0 + 0 - 2 = 1
+AURA FINAL: 1
+
+RESUMEN FINAL DE AURA (2000–2019):
+Aura 1: 1 (Lucas Gamba)
+Aura 2: 2 (Federico Mancinelli, Federico Nieto)
+Aura 3: 3 (Carlos Arano, Martin Nervo, Matias Fritzler)
+Aura 4: 3 (Gaston Monzon, Mario Bolatti, Alejandro Romero Gamarra "Kaku")
+Aura 5: 2 (Marcos Diaz, Paolo Goltz)
+Aura 6: 2 (Eduardo Dominguez, Patricio Toranzo)
+Aura 7 o superior: 2 (Javier Pastore [7], Ramon "Wanchope" Abila [7])
+TOTAL: 1 + 2 + 3 + 3 + 2 + 2 + 2 = 15

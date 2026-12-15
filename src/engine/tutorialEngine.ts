@@ -36,7 +36,7 @@ export const TUTORIAL_TROPHY: TutorialTrophySpec = {
   eraBadge: 'Primer Partido Guiado',
   inscription: 'Por dominar las reglas, habilidades y duelos junto al Abuelo Horacio',
   closingNote:
-    '“¡Así se juega, campeón! Ya sabés leer cada carta, entendiste el daño ida y vuelta, el Muro, la Carga y las órdenes del DT. Ahora tenés todo el álbum y la historia por delante.”',
+    '“¡Así se juega, campeón! Ya sabés leer cada carta, entendiste el daño ida y vuelta, el Muro, la Carga y las órdenes del DT. En el Menú te esperan el Kiosco (la tienda con jugadores especiales, DTs y cartas de hechizo distintas), La Torre y el Modo Historia.”',
 };
 
 export interface TutorialStepInstruction {

@@ -4,6 +4,52 @@ export type Rarity = 'comun' | 'rara' | 'epica' | 'legendaria' | 'pendiente';
 
 export type CoachPowerType = 'tactica_clasica';
 
+export type CardKind = 'player' | 'dt' | 'hechizo';
+
+export type SpellEffectKind =
+  | 'heal_gol'
+  | 'gain_armor'
+  | 'buff_ally'
+  | 'buff_all_allies'
+  | 'damage_enemy_unit'
+  | 'damage_all_units'
+  | 'damage_all_enemies'
+  | 'damage_rival_dt'
+  | 'draw_cards'
+  | 'destroy_high_attack_units'
+  | 'destroy_high_attack_enemy'
+  | 'silence_enemy_unit'
+  | 'bounce_enemy_unit'
+  | 'debuff_enemy_attack'
+  | 'summon_juvenil'
+  | 'drain_gol'
+  | 'grant_aura_coin'
+  | 'gain_temp_aura';
+
+export interface SpellEffectSpec {
+  kind: SpellEffectKind;
+  value: number;
+  secondaryValue?: number;
+  requiresTarget?: 'ally' | 'enemy';
+  summonSelf?: boolean;
+  audioPath?: string;
+}
+
+export type KioscoUnlockType =
+  | 'free'
+  | 'wins_total'
+  | 'tower_clears'
+  | 'story_clears'
+  | 'story_club_complete'
+  | 'album_cards';
+
+export interface KioscoUnlockRule {
+  type: KioscoUnlockType;
+  targetValue?: number;
+  clubId?: string;
+  label: string;
+}
+
 export interface EffectDefinition {
   code: EffectCode;
   name: string;
@@ -24,12 +70,14 @@ export interface Club {
   accentColor: string;
   photoId?: string;
   isDefault?: boolean;
+  towerOnly?: boolean;
 }
 
 export interface Season {
   id: string;
   clubId: string;
   label: string;
+  shortTabLabel?: string;
   decadeStart: number;
   decadeEnd: number;
   coachId: string;
@@ -62,6 +110,7 @@ export interface Coach {
 export interface PlayerCardTemplate {
   id: string;
   clubId: string;
+  displayClubId?: string;
   seasonId: string;
   numberInSeason: number;
   name: string;
@@ -74,7 +123,14 @@ export interface PlayerCardTemplate {
   rarity: Rarity;
   historicalNote: string;
   photoId?: string;
+  audioId?: string;
   biography?: BiographyInfo;
+  cardKind?: CardKind;
+  isKioscoCard?: boolean;
+  maxCopiesInDeck?: number;
+  kioscoPrice?: number;
+  kioscoUnlockRule?: KioscoUnlockRule;
+  spellEffect?: SpellEffectSpec;
 }
 
 export interface CatalogData {
@@ -83,6 +139,7 @@ export interface CatalogData {
   seasons: Season[];
   coaches: Coach[];
   players: PlayerCardTemplate[];
+  kioscoCards?: PlayerCardTemplate[];
 }
 
 export interface MatchDeckCard {
@@ -106,6 +163,7 @@ export interface MatchUnit {
   baseDefense: number;
   tempAttackMod: number;
   tempDefenseMod: number;
+  persistentAttackBuff?: number;
   persistentDefenseBuff?: number;
   damageTaken: number;
   effect: EffectCode;
@@ -139,6 +197,8 @@ export interface CombatLogEntry {
   turn: number;
   side: 'player' | 'ai' | 'system';
   message: string;
+  actionKind?: 'summon' | 'spell' | 'gol' | 'duel' | 'coach' | 'system';
+  templateId?: string;
 }
 
 export type MatchPhase =
@@ -146,6 +206,8 @@ export type MatchPhase =
   | 'targeting_ally_atk'
   | 'targeting_ally_def'
   | 'targeting_coach_attack'
+  | 'targeting_spell_ally'
+  | 'targeting_spell_enemy'
   | 'ai_thinking'
   | 'victory'
   | 'defeat'
@@ -154,7 +216,41 @@ export type MatchPhase =
 export interface PendingCardTarget {
   handIndex: number;
   templateId: string;
-  effect: 'E4' | 'E5';
+  effect: 'E4' | 'E5' | 'SPELL_ALLY' | 'SPELL_ENEMY';
+}
+
+export interface KioscoProgress {
+  coins: number;
+  totalCoinsEarned: number;
+  firstWinHistoriaIds: string[];
+  firstWinTorreIds: string[];
+  claimedStoryClubIds: string[];
+  claimedMilestoneIds: string[];
+  ownedKioscoCardIds: string[];
+  trackedCardId?: string;
+  matchesSinceLaunch: number;
+  winsSinceLaunch: number;
+}
+
+export interface MatchCoinBreakdown {
+  eligible: boolean;
+  reasonLabel: string;
+  baseCoins: number;
+  firstWinBonus: number;
+  firstWinLabel?: string;
+  storyClubBonus: number;
+  storyClubLabel?: string;
+  totalAwarded: number;
+  newMilestonesReady: number;
+}
+
+export interface KioscoMilestoneDefinition {
+  id: string;
+  title: string;
+  description: string;
+  rewardCoins: number;
+  category: 'partidos' | 'historia' | 'torre' | 'album';
+  target: number;
 }
 
 export interface MatchGoalScorerStat {
@@ -179,6 +275,9 @@ export interface MatchState {
   id: string;
   mode: 'amistoso' | 'torre' | 'draft' | 'historia';
   isLocalPvp?: boolean;
+  isOnline?: boolean;
+  onlineRoomCode?: string;
+  onlineLocalSide?: 'player' | 'ai';
   isTutorial?: boolean;
   aiDifficulty?: StoryDifficulty;
   stadiumClubId?: string;
@@ -205,6 +304,7 @@ export interface MatchState {
     side: 'player' | 'ai';
     goals: number;
   } | null;
+  lastCoinReward?: MatchCoinBreakdown;
 }
 
 export interface MatchHistoryEntry {
@@ -290,8 +390,10 @@ export interface Profile {
   activeDeckId?: string;
   towerClearedSeasonIds: string[];
   storyCampaign?: StoryCampaignProgress;
+  kiosco?: KioscoProgress;
   tutorialCompleted?: boolean;
   tutorialTrophyUnlocked?: boolean;
+  menuTourCompleted?: boolean;
   stats: ProfileStats;
   matchHistory: MatchHistoryEntry[];
   chronicles?: MatchChronicle[];
@@ -300,6 +402,10 @@ export interface Profile {
 export interface GameSettings {
   editorPassword: string;
   soundEnabled: boolean;
+  ambientEnabled?: boolean;
+  ambientVolume?: number;
+  menuMusicEnabled?: boolean;
+  menuMusicVolume?: number;
   schemaVersion: number;
   activeProfileId: string | null;
 }
@@ -316,11 +422,14 @@ export interface FullBackupPayload {
 export type AppScreen =
   | 'intro'
   | 'onboarding'
+  | 'starter_draft'
   | 'menu'
   | 'match'
   | 'tower'
   | 'draft'
+  | 'online'
   | 'story'
+  | 'kiosco'
   | 'decks'
   | 'collection'
   | 'editor'

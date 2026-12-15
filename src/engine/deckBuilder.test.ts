@@ -374,3 +374,88 @@ test('9. buildSeasonLootSummary prioritizes unowned stars and reports missing co
   assert.equal(partialSummary.coachOwned, true);
   assert.ok(partialSummary.topStars.every((s) => s.player.id !== partialId));
 });
+
+test('10. Kiosco cards (Selección & Hechizos) enforce 1 copy per deck without capping distinct count', async () => {
+  const catalog = createDefaultCatalog();
+  const { getMaxCopiesForCard } = await import('./deckBuilder');
+
+  const argCard = {
+    ...catalog.players[0],
+    id: 'kiosco_arg_messi',
+    clubId: 'arg',
+    seasonId: 'arg-seleccion',
+    name: 'Messi Selección',
+    isKioscoCard: true,
+    maxCopiesInDeck: 1,
+  };
+  const spellCard = {
+    ...catalog.players[1],
+    id: 'kiosco_spell_diego',
+    clubId: 'hechizos',
+    seasonId: 'hechizos-kiosco',
+    name: 'La Mano de Dios',
+    cardKind: 'hechizo' as const,
+    isKioscoCard: true,
+    maxCopiesInDeck: 1,
+    spellEffect: { kind: 'damage_rival_dt' as const, value: 3 },
+  };
+  const extendedCatalog = {
+    ...catalog,
+    kioscoCards: [argCard, spellCard],
+  };
+
+  assert.equal(getMaxCopiesForCard(catalog.players[0]), 2);
+  assert.equal(getMaxCopiesForCard(argCard), 1);
+  assert.equal(getMaxCopiesForCard(spellCard), 1);
+
+  const base28 = catalog.players.slice(0, 28).map((p) => p.id);
+  const unlockedAll = [...base28, argCard.id, spellCard.id];
+  const validDeck = [...base28, argCard.id, spellCard.id];
+  const ok = validateCustomDeck({
+    cardTemplateIds: validDeck,
+    coachId: catalog.coaches[0].id,
+    unlockedCardIds: unlockedAll,
+    unlockedCoachIds: [catalog.coaches[0].id],
+    catalog: extendedCatalog,
+  });
+  assert.equal(ok.valid, true, ok.errors.join(', '));
+
+  const dupDeck = [...base28, argCard.id, argCard.id];
+  const failDup = validateCustomDeck({
+    cardTemplateIds: dupDeck,
+    coachId: catalog.coaches[0].id,
+    unlockedCardIds: unlockedAll,
+    unlockedCoachIds: [catalog.coaches[0].id],
+    catalog: extendedCatalog,
+  });
+  assert.equal(failDup.valid, false);
+  assert.ok(failDup.errors.some((e) => e.includes('máximo 1 copia')));
+});
+
+test('11. Kiosco DT (Caruso Lombardi) is valid coachId in custom decks and excluded from 30-card player pool', async () => {
+  const catalog = createDefaultCatalog();
+  const { getAllPlayableCards, getAllPlayableCoaches } = await import('../data/kioscoCatalog');
+
+  const playableCards = getAllPlayableCards(catalog);
+  assert.ok(!playableCards.some((c) => c.id === 'kiosco-dt-caruso-lombardi'));
+  assert.ok(playableCards.some((c) => c.id === 'kiosco-arg-maradona-86'));
+  assert.ok(playableCards.some((c) => c.id === 'kiosco-hechizo-tanque-silva'));
+
+  const playableCoaches = getAllPlayableCoaches(catalog);
+  assert.ok(playableCoaches.some((c) => c.id === 'kiosco-dt-caruso-lombardi'));
+
+  const base28 = catalog.players.slice(0, 28).map((p) => p.id);
+  const deck30 = [
+    ...base28,
+    'kiosco-arg-maradona-86',
+    'kiosco-hechizo-tanque-silva',
+  ];
+  const validWithCaruso = validateCustomDeck({
+    cardTemplateIds: deck30,
+    coachId: 'kiosco-dt-caruso-lombardi',
+    unlockedCardIds: deck30,
+    unlockedCoachIds: ['kiosco-dt-caruso-lombardi'],
+    catalog,
+  });
+  assert.equal(validWithCaruso.valid, true, validWithCaruso.errors.join(', '));
+});

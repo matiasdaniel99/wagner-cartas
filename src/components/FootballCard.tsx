@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { Shield, Sparkles, Star, Swords, Zap } from 'lucide-react';
+import { Shield, Sparkles, Star, Swords, UserCheck, Wand2, Zap } from 'lucide-react';
 import { getClubAssets } from '../data/assets';
 import { EFFECT_CATALOG, RARITY_LABELS } from '../data/newellsCatalog';
-import { Club, EffectCode, Rarity } from '../types/game';
+import { CardKind, Club, EffectCode, Rarity } from '../types/game';
 import { isExternalHttpUrl } from '../utils/portraitResolver';
 import { ClubCrest } from './ClubCrest';
 
@@ -21,6 +21,7 @@ export interface CardDisplayProps {
   effect: EffectCode;
   effectDescription?: string;
   rarity: Rarity;
+  cardKind?: CardKind;
   photoUrl?: string;
   fallbackPhotoUrl?: string;
   club?: Club;
@@ -83,6 +84,7 @@ export const FootballCard: React.FC<CardDisplayProps> = ({
   effect,
   effectDescription,
   rarity,
+  cardKind = 'player',
   photoUrl,
   fallbackPhotoUrl,
   club,
@@ -104,7 +106,10 @@ export const FootballCard: React.FC<CardDisplayProps> = ({
 }) => {
   const effectInfo = EFFECT_CATALOG[effect];
   const resolvedClubId = club?.id ?? clubId;
-  const clubDefaultImg = getClubAssets(resolvedClubId).defaultPlayerPortrait;
+  const clubDefaultImg =
+    cardKind === 'dt'
+      ? getClubAssets(resolvedClubId).defaultCoachPortrait
+      : getClubAssets(resolvedClubId).defaultPlayerPortrait;
   const primaryImg = photoUrl || fallbackPhotoUrl || clubDefaultImg;
   const secondaryImg =
     fallbackPhotoUrl && fallbackPhotoUrl !== primaryImg
@@ -147,9 +152,15 @@ export const FootballCard: React.FC<CardDisplayProps> = ({
       disabled={onClick ? disabled : undefined}
       aria-label={
         ariaLabel ??
-        `${name}, ${position}, Aura ${aura}, Ataque ${attack}, Defensa ${defense}${
-          effect !== 'E0' ? `, ${effectInfo.name}` : ''
-        }`
+        (cardKind === 'hechizo' && (attack > 0 || defense > 0 || maxDefense !== undefined)
+          ? `${name}, Hechizo, Aura ${aura}, Ataque ${attack}, Defensa ${defense}`
+          : cardKind === 'hechizo'
+            ? `${name}, Hechizo, Aura ${aura}`
+          : cardKind === 'dt'
+            ? `${name}, Director Técnico, ${position}`
+            : `${name}, ${position}, Aura ${aura}, Ataque ${attack}, Defensa ${defense}${
+                effect !== 'E0' ? `, ${effectInfo.name}` : ''
+              }`)
       }
       className={`relative flex flex-col rounded-2xl border-2 bg-gradient-to-b from-zinc-900 via-zinc-950 to-black text-left transition-all duration-150 select-none overflow-hidden shadow-xl ${RARITY_BORDER[rarity]} ${sizeClasses} ${ringClass} ${
         holo ? 'foil-active' : ''
@@ -177,6 +188,8 @@ export const FootballCard: React.FC<CardDisplayProps> = ({
           src={resolvedImg}
           alt={name}
           decoding="async"
+          draggable={false}
+          onDragStart={(e) => e.preventDefault()}
           referrerPolicy={isExternalHttpUrl(resolvedImg) ? 'no-referrer' : undefined}
           onError={() => {
             if (failedPrimaryFor !== primaryImg) {
@@ -225,8 +238,10 @@ export const FootballCard: React.FC<CardDisplayProps> = ({
           </div>
         </div>
 
-        {/* Effect Tag Pill */}
-        {effect !== 'E0' && (
+        {/* Effect Tag Pill (or Hechizo Tag on summoning spells) */}
+        {(effect !== 'E0' ||
+          (cardKind === 'hechizo' &&
+            (attack > 0 || defense > 0 || maxDefense !== undefined))) && (
           <div
             className={`absolute left-1 right-1 z-10 flex justify-center ${
               size === 'lg'
@@ -238,27 +253,38 @@ export const FootballCard: React.FC<CardDisplayProps> = ({
                     : 'bottom-8'
             }`}
           >
-            <span
-              className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-black/85 border border-amber-400/45 text-amber-200 font-semibold tracking-wide truncate max-w-full ${
-                size === 'lg' ? 'text-[11px] px-2.5 py-0.5' : 'text-[8px]'
-              }`}
-            >
-              {effect === 'E1' && <Shield className="w-2.5 h-2.5 shrink-0 text-sky-300" />}
-              {effect === 'E2' && <Zap className="w-2.5 h-2.5 shrink-0 text-amber-300" />}
-              {(effect === 'E3' ||
-                effect === 'E4' ||
-                effect === 'E5' ||
-                effect === 'E7') && (
-                <Sparkles className="w-2.5 h-2.5 shrink-0 text-emerald-300" />
-              )}
-              {effect === 'E6' && <Swords className="w-2.5 h-2.5 shrink-0 text-red-400" />}
-              {size !== 'xs' && <span className="truncate">{effectInfo.shortLabel}</span>}
-              {size === 'xs' && (
-                <span className="truncate text-[7.5px]">
-                  {effectInfo.name.split(':')[0].split(' ')[0]}
-                </span>
-              )}
-            </span>
+            {effect !== 'E0' ? (
+              <span
+                className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-black/85 border border-amber-400/45 text-amber-200 font-semibold tracking-wide truncate max-w-full ${
+                  size === 'lg' ? 'text-[11px] px-2.5 py-0.5' : 'text-[8px]'
+                }`}
+              >
+                {effect === 'E1' && <Shield className="w-2.5 h-2.5 shrink-0 text-sky-300" />}
+                {effect === 'E2' && <Zap className="w-2.5 h-2.5 shrink-0 text-amber-300" />}
+                {(effect === 'E3' ||
+                  effect === 'E4' ||
+                  effect === 'E5' ||
+                  effect === 'E7') && (
+                  <Sparkles className="w-2.5 h-2.5 shrink-0 text-emerald-300" />
+                )}
+                {effect === 'E6' && <Swords className="w-2.5 h-2.5 shrink-0 text-red-400" />}
+                {size !== 'xs' && <span className="truncate">{effectInfo.shortLabel}</span>}
+                {size === 'xs' && (
+                  <span className="truncate text-[7.5px]">
+                    {effectInfo.name.split(':')[0].split(' ')[0]}
+                  </span>
+                )}
+              </span>
+            ) : (
+              <span
+                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-violet-950/90 border border-violet-400/60 text-violet-200 font-bold uppercase tracking-wider truncate max-w-full ${
+                  size === 'lg' ? 'text-[10px] px-2.5 py-0.5' : 'text-[7.5px]'
+                }`}
+              >
+                <Wand2 className="w-2.5 h-2.5 shrink-0 text-amber-300" />
+                <span>Hechizo</span>
+              </span>
+            )}
           </div>
         )}
 
@@ -317,66 +343,101 @@ export const FootballCard: React.FC<CardDisplayProps> = ({
         </div>
       )}
 
-      {/* Bottom Stats Bar: Attack - Rarity - Defense */}
-      <div className="mt-1 pt-0.5 flex items-center justify-between gap-1 z-10 shrink-0">
-        <div
-          className={`flex items-center justify-center rounded-full border shadow font-display font-bold tabular-nums ${
-            attackBuffed
-              ? 'bg-emerald-600 border-emerald-200 text-white'
-              : attackDebuffed
-                ? 'bg-purple-800 border-purple-300 text-purple-100'
-                : 'bg-gradient-to-br from-amber-500 via-orange-600 to-amber-900 border-amber-200 text-white'
-          } ${
-            size === 'xs'
-              ? 'w-6 h-6 text-xs'
-              : size === 'sm'
-                ? 'w-7 h-7 text-sm'
-                : size === 'lg'
-                  ? 'w-10 h-10 text-xl'
-                  : 'w-8 h-8 text-base'
-          }`}
-          title={`Ataque: ${attack}`}
-        >
-          {attack}
-        </div>
-
-        <div
-          className="flex items-center gap-1"
-          title={`Rareza: ${RARITY_LABELS[rarity]}`}
-        >
-          <Star
-            className={`${RARITY_STAR_COLOR[rarity]} fill-current ${
-              size === 'lg' ? 'w-5 h-5' : 'w-3.5 h-3.5'
-            }`}
-          />
-          {size === 'lg' && (
-            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-300">
-              {RARITY_LABELS[rarity]}
+      {/* Bottom Stats Bar: Attack - Rarity - Defense OR Instant Spell/DT Tag */}
+      {cardKind === 'dt' ||
+      (cardKind === 'hechizo' &&
+        attack === 0 &&
+        defense === 0 &&
+        maxDefense === undefined) ? (
+        <div className="mt-1 pt-0.5 flex items-center justify-between gap-1 z-10 shrink-0 px-1">
+          {cardKind === 'dt' ? (
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-amber-950/90 border border-amber-400/55 text-amber-200 text-[9px] font-bold uppercase tracking-wider">
+              <UserCheck className="w-2.5 h-2.5 text-amber-300" />
+              Carta DT
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-violet-950/90 border border-violet-400/50 text-violet-200 text-[9px] font-bold uppercase tracking-wider">
+              <Wand2 className="w-2.5 h-2.5 text-amber-300" />
+              Hechizo
             </span>
           )}
+          <div
+            className="flex items-center gap-1"
+            title={`Rareza: ${RARITY_LABELS[rarity]}`}
+          >
+            <Star
+              className={`${RARITY_STAR_COLOR[rarity]} fill-current ${
+                size === 'lg' ? 'w-5 h-5' : 'w-3.5 h-3.5'
+              }`}
+            />
+            {size === 'lg' && (
+              <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-300">
+                {RARITY_LABELS[rarity]}
+              </span>
+            )}
+          </div>
         </div>
-
-        <div
-          className={`flex items-center justify-center rounded-full border shadow font-display font-bold tabular-nums ${
-            damageTaken > 0 || defenseDebuffed
-              ? 'bg-gradient-to-br from-rose-700 to-rose-950 border-rose-300 text-rose-100'
-              : defenseBuffed
+      ) : (
+        <div className="mt-1 pt-0.5 flex items-center justify-between gap-1 z-10 shrink-0">
+          <div
+            className={`flex items-center justify-center rounded-full border shadow font-display font-bold tabular-nums ${
+              attackBuffed
                 ? 'bg-emerald-600 border-emerald-200 text-white'
-                : 'bg-gradient-to-br from-sky-600 to-blue-950 border-sky-200 text-white'
-          } ${
-            size === 'xs'
-              ? 'w-6 h-6 text-xs'
-              : size === 'sm'
-                ? 'w-7 h-7 text-sm'
-                : size === 'lg'
-                  ? 'w-10 h-10 text-xl'
-                  : 'w-8 h-8 text-base'
-          }`}
-          title={`Defensa: ${defense}${maxDefense !== undefined ? ` / ${maxDefense}` : ''}`}
-        >
-          {defense}
+                : attackDebuffed
+                  ? 'bg-purple-800 border-purple-300 text-purple-100'
+                  : 'bg-gradient-to-br from-amber-500 via-orange-600 to-amber-900 border-amber-200 text-white'
+            } ${
+              size === 'xs'
+                ? 'w-6 h-6 text-xs'
+                : size === 'sm'
+                  ? 'w-7 h-7 text-sm'
+                  : size === 'lg'
+                    ? 'w-10 h-10 text-xl'
+                    : 'w-8 h-8 text-base'
+            }`}
+            title={`Ataque: ${attack}`}
+          >
+            {attack}
+          </div>
+
+          <div
+            className="flex items-center gap-1"
+            title={`Rareza: ${RARITY_LABELS[rarity]}`}
+          >
+            <Star
+              className={`${RARITY_STAR_COLOR[rarity]} fill-current ${
+                size === 'lg' ? 'w-5 h-5' : 'w-3.5 h-3.5'
+              }`}
+            />
+            {size === 'lg' && (
+              <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-300">
+                {RARITY_LABELS[rarity]}
+              </span>
+            )}
+          </div>
+
+          <div
+            className={`flex items-center justify-center rounded-full border shadow font-display font-bold tabular-nums ${
+              damageTaken > 0 || defenseDebuffed
+                ? 'bg-gradient-to-br from-rose-700 to-rose-950 border-rose-300 text-rose-100'
+                : defenseBuffed
+                  ? 'bg-emerald-600 border-emerald-200 text-white'
+                  : 'bg-gradient-to-br from-sky-600 to-blue-950 border-sky-200 text-white'
+            } ${
+              size === 'xs'
+                ? 'w-6 h-6 text-xs'
+                : size === 'sm'
+                  ? 'w-7 h-7 text-sm'
+                  : size === 'lg'
+                    ? 'w-10 h-10 text-xl'
+                    : 'w-8 h-8 text-base'
+            }`}
+            title={`Defensa: ${defense}${maxDefense !== undefined ? ` / ${maxDefense}` : ''}`}
+          >
+            {defense}
+          </div>
         </div>
-      </div>
+      )}
     </Wrapper>
   );
 };
