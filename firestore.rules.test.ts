@@ -118,7 +118,7 @@ function validateProfileCreate(
     'createdAt',
     'updatedAt',
   ];
-  const allowed = [...required, 'avatarPhotoId', 'favoriteScope', 'storyCampaign'];
+  const allowed = [...required, 'avatarPhotoId', 'favoriteScope', 'storyCampaign', 'kiosco'];
   const keys = Object.keys(data);
   if (!required.every((k) => keys.includes(k)) || !keys.every((k) => allowed.includes(k))) {
     return false;
@@ -132,11 +132,44 @@ function validateProfileCreate(
   }
   if (
     !Array.isArray(data.unlockedCardIds) ||
-    data.unlockedCardIds.length > 700 ||
+    data.unlockedCardIds.length > 1200 ||
     !Array.isArray(data.matchHistory) ||
     data.matchHistory.length > 30
   ) {
     return false;
+  }
+  if ('kiosco' in data) {
+    const k = data.kiosco as Record<string, unknown> | undefined;
+    if (!k || typeof k !== 'object' || Array.isArray(k)) return false;
+    const kReq = [
+      'coins',
+      'totalCoinsEarned',
+      'firstWinHistoriaIds',
+      'firstWinTorreIds',
+      'claimedStoryClubIds',
+      'claimedMilestoneIds',
+      'ownedKioscoCardIds',
+      'matchesSinceLaunch',
+      'winsSinceLaunch',
+    ];
+    const kAllowed = [...kReq, 'trackedCardId'];
+    const kKeys = Object.keys(k);
+    if (!kReq.every((f) => kKeys.includes(f)) || !kKeys.every((f) => kAllowed.includes(f))) {
+      return false;
+    }
+    if (
+      typeof k.coins !== 'number' ||
+      !Number.isInteger(k.coins) ||
+      k.coins < 0 ||
+      k.coins > 1000000 ||
+      typeof k.totalCoinsEarned !== 'number' ||
+      !Number.isInteger(k.totalCoinsEarned) ||
+      k.totalCoinsEarned < 0 ||
+      k.totalCoinsEarned > 1000000 ||
+      k.coins > k.totalCoinsEarned
+    ) {
+      return false;
+    }
   }
   return data.createdAt === SERVER_TIME && data.updatedAt === SERVER_TIME;
 }
@@ -237,7 +270,7 @@ test('Dirty Dozen #7-#11: orphaned write, ID poisoning, array exhaustion, base64
       VALID_AUTH,
       VALID_AUTH.uid,
       'slot-1',
-      { ...base, unlockedCardIds: Array.from({ length: 701 }, (_, i) => `c-${i}`) },
+      { ...base, unlockedCardIds: Array.from({ length: 1201 }, (_, i) => `c-${i}`) },
       true,
     ),
     false,
@@ -265,3 +298,98 @@ test('Dirty Dozen #7-#11: orphaned write, ID poisoning, array exhaustion, base64
     false,
   );
 });
+
+test('Dirty Dozen #12: invalid or forged kiosco payload is denied while valid kiosco passes', () => {
+  const base = buildValidProfile();
+  const validKiosco = {
+    coins: 120,
+    totalCoinsEarned: 160,
+    firstWinHistoriaIds: ['nob-1980'],
+    firstWinTorreIds: [],
+    claimedStoryClubIds: [],
+    claimedMilestoneIds: ['m_debut_win'],
+    ownedKioscoCardIds: [],
+    matchesSinceLaunch: 2,
+    winsSinceLaunch: 1,
+  };
+  assert.equal(
+    validateProfileCreate(VALID_AUTH, VALID_AUTH.uid, 'slot-1', { ...base, kiosco: validKiosco }, true),
+    true,
+  );
+  // Ghost field in kiosco
+  assert.equal(
+    validateProfileCreate(
+      VALID_AUTH,
+      VALID_AUTH.uid,
+      'slot-1',
+      { ...base, kiosco: { ...validKiosco, freePack: true } },
+      true,
+    ),
+    false,
+  );
+  // Coins exceeding totalCoinsEarned
+  assert.equal(
+    validateProfileCreate(
+      VALID_AUTH,
+      VALID_AUTH.uid,
+      'slot-1',
+      { ...base, kiosco: { ...validKiosco, coins: 999 } },
+      true,
+    ),
+    false,
+  );
+});
+
+function isValidRoomCode(code: unknown): code is string {
+  return typeof code === 'string' && code.length === 6 && /^[A-Z0-9]{6}$/.test(code);
+}
+
+function canReadOnlineRoom(auth: MockAuth | null, roomCode: string, room: Record<string, unknown>): boolean {
+  if (!auth || !auth.emailVerified || !isValidRoomCode(roomCode)) return false;
+  if (room.status === 'waiting' && room.guestUid === '') return true;
+  return room.hostUid === auth.uid || (room.guestUid !== '' && room.guestUid === auth.uid);
+}
+
+function canAccessPrivateState(
+  auth: MockAuth | null,
+  roomCode: string,
+  targetUid: string,
+  room: { hostUid: string; guestUid: string } | null,
+): boolean {
+  if (!auth || !auth.emailVerified || !isValidRoomCode(roomCode) || auth.uid !== targetUid || !room) {
+    return false;
+  }
+  return room.hostUid === targetUid || room.guestUid === targetUid;
+}
+
+test('Blueprint defines OnlineRoom and OnlineRoomPrivateState paths', () => {
+  assert.ok(blueprint.entities.OnlineRoom);
+  assert.ok(blueprint.entities.OnlineRoomPrivateState);
+  assert.ok(blueprint.firestore['/onlineRooms/{roomCode}']);
+  assert.ok(blueprint.firestore['/onlineRooms/{roomCode}/privateState/{uid}']);
+});
+
+test('Online rooms isolate secret hands, block 3rd-party reads on active rooms, and validate room codes', () => {
+  const hostAuth: MockAuth = { uid: 'host_1', email: 'host@test.com', emailVerified: true };
+  const guestAuth: MockAuth = { uid: 'guest_2', email: 'guest@test.com', emailVerified: true };
+  const intruderAuth: MockAuth = { uid: 'intruder_3', email: 'other@test.com', emailVerified: true };
+  const unverifiedAuth: MockAuth = { uid: 'guest_2', email: 'guest@test.com', emailVerified: false };
+
+  const waitingRoom = { status: 'waiting', hostUid: 'host_1', guestUid: '' };
+  const activeRoom = { status: 'playing', hostUid: 'host_1', guestUid: 'guest_2' };
+
+  // Room lookup rules
+  assert.equal(canReadOnlineRoom(null, 'NOB86X', waitingRoom), false);
+  assert.equal(canReadOnlineRoom(unverifiedAuth, 'NOB86X', waitingRoom), false);
+  assert.equal(canReadOnlineRoom(guestAuth, 'nob86x', waitingRoom), false);
+  assert.equal(canReadOnlineRoom(guestAuth, 'NOB86X', waitingRoom), true);
+  assert.equal(canReadOnlineRoom(intruderAuth, 'NOB86X', activeRoom), false);
+  assert.equal(canReadOnlineRoom(guestAuth, 'NOB86X', activeRoom), true);
+
+  // Hand/deck privacy isolation
+  assert.equal(canAccessPrivateState(hostAuth, 'NOB86X', 'host_1', activeRoom), true);
+  assert.equal(canAccessPrivateState(hostAuth, 'NOB86X', 'guest_2', activeRoom), false);
+  assert.equal(canAccessPrivateState(guestAuth, 'NOB86X', 'host_1', activeRoom), false);
+  assert.equal(canAccessPrivateState(intruderAuth, 'NOB86X', 'intruder_3', activeRoom), false);
+});
+

@@ -63,6 +63,44 @@ service cloud.firestore {
         && (!story.keys().hasAny(['seenBriefingSeasonIds']) || isValidStringList(story.seenBriefingSeasonIds, 60));
     }
 
+    function isValidKiosco(kiosco) {
+      return kiosco is map
+        && kiosco.keys().hasAll([
+          'coins',
+          'totalCoinsEarned',
+          'firstWinHistoriaIds',
+          'firstWinTorreIds',
+          'claimedStoryClubIds',
+          'claimedMilestoneIds',
+          'ownedKioscoCardIds',
+          'matchesSinceLaunch',
+          'winsSinceLaunch'
+        ])
+        && kiosco.keys().hasOnly([
+          'coins',
+          'totalCoinsEarned',
+          'firstWinHistoriaIds',
+          'firstWinTorreIds',
+          'claimedStoryClubIds',
+          'claimedMilestoneIds',
+          'ownedKioscoCardIds',
+          'trackedCardId',
+          'matchesSinceLaunch',
+          'winsSinceLaunch'
+        ])
+        && kiosco.coins is int && kiosco.coins >= 0 && kiosco.coins <= 1000000
+        && kiosco.totalCoinsEarned is int && kiosco.totalCoinsEarned >= 0 && kiosco.totalCoinsEarned <= 1000000
+        && kiosco.coins <= kiosco.totalCoinsEarned
+        && kiosco.matchesSinceLaunch is int && kiosco.matchesSinceLaunch >= 0 && kiosco.matchesSinceLaunch <= 100000
+        && kiosco.winsSinceLaunch is int && kiosco.winsSinceLaunch >= 0 && kiosco.winsSinceLaunch <= 100000
+        && isValidStringList(kiosco.firstWinHistoriaIds, 120)
+        && isValidStringList(kiosco.firstWinTorreIds, 120)
+        && isValidStringList(kiosco.claimedStoryClubIds, 30)
+        && isValidStringList(kiosco.claimedMilestoneIds, 40)
+        && isValidStringList(kiosco.ownedKioscoCardIds, 200)
+        && (!kiosco.keys().hasAny(['trackedCardId']) || (kiosco.trackedCardId is string && kiosco.trackedCardId.size() <= 64));
+    }
+
     function isValidUserAccount(data, userId) {
       return data.keys().hasAll(['uid', 'email', 'displayName', 'soundEnabled', 'activeProfileId', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['uid', 'email', 'displayName', 'soundEnabled', 'activeProfileId', 'createdAt', 'updatedAt'])
@@ -114,6 +152,7 @@ service cloud.firestore {
           'activeDeckId',
           'towerClearedSeasonIds',
           'storyCampaign',
+          'kiosco',
           'tutorialCompleted',
           'tutorialTrophyUnlocked',
           'stats',
@@ -133,12 +172,13 @@ service cloud.firestore {
         && isValidId(data.seasonId) && data.seasonId.size() <= 48
         && (!data.keys().hasAny(['avatarPhotoId']) || (data.avatarPhotoId is string && data.avatarPhotoId.size() <= 64))
         && (!data.keys().hasAny(['favoriteScope']) || (data.favoriteScope is string && data.favoriteScope.size() <= 32))
-        && isValidStringList(data.unlockedCardIds, 700)
+        && isValidStringList(data.unlockedCardIds, 1200)
         && isValidStringList(data.unlockedCoachIds, 60)
         && data.decks is list && data.decks.size() <= 15 && (data.decks.size() == 0 || data.decks[0] is map)
         && data.activeDeckId is string && data.activeDeckId.size() <= 64
-        && isValidStringList(data.towerClearedSeasonIds, 60)
+        && isValidStringList(data.towerClearedSeasonIds, 120)
         && (!data.keys().hasAny(['storyCampaign']) || isValidStoryCampaign(data.storyCampaign))
+        && (!data.keys().hasAny(['kiosco']) || isValidKiosco(data.kiosco))
         && data.tutorialCompleted is bool
         && data.tutorialTrophyUnlocked is bool
         && isValidStats(data.stats)
@@ -203,6 +243,7 @@ service cloud.firestore {
             'activeDeckId',
             'towerClearedSeasonIds',
             'storyCampaign',
+            'kiosco',
             'tutorialCompleted',
             'tutorialTrophyUnlocked',
             'stats',
@@ -214,6 +255,484 @@ service cloud.firestore {
           && isValidSlotId(slotId)
           && isVerifiedOwner(userId)
           && exists(/databases/$(database)/documents/users/$(userId));
+      }
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidRoomCode(roomCode) {
+      return roomCode is string
+        && roomCode.size() == 6
+        && roomCode.matches('^[A-Z0-9]{6}$');
+    }
+
+    function isRoomParticipant(roomData) {
+      return isVerifiedUser()
+        && (
+          request.auth.uid == roomData.hostUid
+          || (roomData.guestUid != '' && request.auth.uid == roomData.guestUid)
+        );
+    }
+
+    function isValidOnlineParticipant(p) {
+      return p is map
+        && p.keys().hasAll([
+          'uid',
+          'name',
+          'clubId',
+          'seasonId',
+          'coachId',
+          'deckName',
+          'golPoints',
+          'maxGolPoints',
+          'armor',
+          'aura',
+          'maxAura',
+          'pitch',
+          'handCount',
+          'deckCount',
+          'graveyardCount',
+          'usedCoachArmorThisTurn',
+          'usedCoachAttackThisTurn'
+        ])
+        && p.keys().hasOnly([
+          'uid',
+          'name',
+          'clubId',
+          'seasonId',
+          'coachId',
+          'deckName',
+          'golPoints',
+          'maxGolPoints',
+          'armor',
+          'aura',
+          'maxAura',
+          'pitch',
+          'handCount',
+          'deckCount',
+          'graveyardCount',
+          'usedCoachArmorThisTurn',
+          'usedCoachAttackThisTurn'
+        ])
+        && isValidId(p.uid)
+        && p.name is string && p.name.size() >= 1 && p.name.size() <= 24
+        && isValidId(p.clubId) && p.clubId.size() <= 32
+        && isValidId(p.seasonId) && p.seasonId.size() <= 48
+        && isValidId(p.coachId) && p.coachId.size() <= 64
+        && p.deckName is string && p.deckName.size() >= 1 && p.deckName.size() <= 32
+        && p.golPoints is int && p.golPoints >= 0 && p.golPoints <= 30
+        && p.maxGolPoints is int && p.maxGolPoints == 30
+        && p.armor is int && p.armor >= 0 && p.armor <= 50
+        && p.aura is int && p.aura >= 0 && p.aura <= 20
+        && p.maxAura is int && p.maxAura >= 1 && p.maxAura <= 10
+        && p.pitch is list && p.pitch.size() <= 7 && (p.pitch.size() == 0 || p.pitch[0] is map)
+        && p.handCount is int && p.handCount >= 0 && p.handCount <= 10
+        && p.deckCount is int && p.deckCount >= 0 && p.deckCount <= 30
+        && p.graveyardCount is int && p.graveyardCount >= 0 && p.graveyardCount <= 60
+        && p.usedCoachArmorThisTurn is bool
+        && p.usedCoachAttackThisTurn is bool;
+    }
+
+    function isValidOnlineEvent(ev) {
+      return ev == null || (
+        ev is map
+        && ev.keys().hasAll(['seq', 'bySide', 'kind', 'templateId', 'attackerId', 'targetId', 'damage', 'summary'])
+        && ev.keys().hasOnly(['seq', 'bySide', 'kind', 'templateId', 'attackerId', 'targetId', 'damage', 'summary'])
+        && ev.seq is int && ev.seq >= 0
+        && ev.bySide in ['player', 'ai']
+        && ev.kind in ['mulligan', 'summon', 'spell', 'attack', 'coach_armor', 'coach_attack', 'end_turn', 'timeout_end_turn', 'forfeit', 'rematch']
+        && ev.templateId is string && ev.templateId.size() <= 64
+        && ev.attackerId is string && ev.attackerId.size() <= 64
+        && ev.targetId is string && ev.targetId.size() <= 64
+        && ev.damage is int && ev.damage >= 0 && ev.damage <= 99
+        && ev.summary is string && ev.summary.size() <= 160
+      );
+    }
+
+    function isValidLastGoalScorer(scorer) {
+      return scorer == null || (
+        scorer is map
+        && scorer.keys().hasAll(['templateId', 'name', 'side', 'goals'])
+        && scorer.keys().hasOnly(['templateId', 'name', 'side', 'goals'])
+        && scorer.templateId is string && scorer.templateId.size() <= 64
+        && scorer.name is string && scorer.name.size() <= 64
+        && scorer.side in ['player', 'ai']
+        && scorer.goals is int && scorer.goals >= 0 && scorer.goals <= 50
+      );
+    }
+
+    function isValidOnlineRoom(data, roomCode) {
+      return data.keys().hasAll([
+          'code',
+          'matchId',
+          'status',
+          'seq',
+          'hostUid',
+          'guestUid',
+          'stadiumClubId',
+          'turnNumber',
+          'maxTurns',
+          'activeSide',
+          'pendingTurnDraw',
+          'turnDeadlineMs',
+          'hostReady',
+          'guestReady',
+          'hostMulliganDone',
+          'guestMulliganDone',
+          'hostRematch',
+          'guestRematch',
+          'hostLastSeenMs',
+          'guestLastSeenMs',
+          'winner',
+          'endReason',
+          'cardsPlayedCount',
+          'aiCardsPlayedCount',
+          'damageDealtToRival',
+          'damageDealtToPlayer',
+          'playerGoalsByTemplate',
+          'lastGoalScorer',
+          'combatLog',
+          'hostParticipant',
+          'guestParticipant',
+          'lastEvent',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'code',
+          'matchId',
+          'status',
+          'seq',
+          'hostUid',
+          'guestUid',
+          'stadiumClubId',
+          'turnNumber',
+          'maxTurns',
+          'activeSide',
+          'pendingTurnDraw',
+          'turnDeadlineMs',
+          'hostReady',
+          'guestReady',
+          'hostMulliganDone',
+          'guestMulliganDone',
+          'hostRematch',
+          'guestRematch',
+          'hostLastSeenMs',
+          'guestLastSeenMs',
+          'winner',
+          'endReason',
+          'cardsPlayedCount',
+          'aiCardsPlayedCount',
+          'damageDealtToRival',
+          'damageDealtToPlayer',
+          'playerGoalsByTemplate',
+          'lastGoalScorer',
+          'combatLog',
+          'hostParticipant',
+          'guestParticipant',
+          'lastEvent',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidRoomCode(data.code)
+        && data.code == roomCode
+        && data.matchId is string && data.matchId.size() >= 3 && data.matchId.size() <= 64
+        && data.status in ['waiting', 'mulligan', 'playing', 'finished', 'abandoned']
+        && data.seq is int && data.seq >= 0 && data.seq <= 100000
+        && isValidId(data.hostUid)
+        && data.guestUid is string && data.guestUid.size() <= 128 && (data.guestUid == '' || isValidId(data.guestUid))
+        && isValidId(data.stadiumClubId) && data.stadiumClubId.size() <= 32
+        && data.turnNumber is int && data.turnNumber >= 1 && data.turnNumber <= 30
+        && data.maxTurns is int && data.maxTurns == 30
+        && data.activeSide in ['player', 'ai']
+        && data.pendingTurnDraw is bool
+        && data.turnDeadlineMs is int && data.turnDeadlineMs >= 0
+        && data.hostReady is bool && data.guestReady is bool
+        && data.hostMulliganDone is bool && data.guestMulliganDone is bool
+        && data.hostRematch is bool && data.guestRematch is bool
+        && data.hostLastSeenMs is int && data.hostLastSeenMs >= 0
+        && data.guestLastSeenMs is int && data.guestLastSeenMs >= 0
+        && data.winner in ['player', 'ai', 'draw', '']
+        && data.endReason is string && data.endReason.size() <= 240
+        && data.cardsPlayedCount is int && data.cardsPlayedCount >= 0 && data.cardsPlayedCount <= 200
+        && data.aiCardsPlayedCount is int && data.aiCardsPlayedCount >= 0 && data.aiCardsPlayedCount <= 200
+        && data.damageDealtToRival is int && data.damageDealtToRival >= 0 && data.damageDealtToRival <= 200
+        && data.damageDealtToPlayer is int && data.damageDealtToPlayer >= 0 && data.damageDealtToPlayer <= 200
+        && data.playerGoalsByTemplate is map && data.playerGoalsByTemplate.size() <= 40
+        && isValidLastGoalScorer(data.lastGoalScorer)
+        && data.combatLog is list && data.combatLog.size() <= 40 && (data.combatLog.size() == 0 || data.combatLog[0] is map)
+        && isValidOnlineParticipant(data.hostParticipant)
+        && data.hostParticipant.uid == data.hostUid
+        && ((data.guestUid == '' && data.guestParticipant == null) || (data.guestUid != '' && isValidOnlineParticipant(data.guestParticipant) && data.guestParticipant.uid == data.guestUid))
+        && isValidOnlineEvent(data.lastEvent)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOnlinePrivateState(data, roomCode, uid) {
+      return data.keys().hasAll(['uid', 'roomCode', 'matchId', 'side', 'deckIds', 'deck', 'hand', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'roomCode', 'matchId', 'side', 'deckIds', 'deck', 'hand', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.uid == uid
+        && isValidRoomCode(data.roomCode)
+        && data.roomCode == roomCode
+        && data.matchId is string && data.matchId.size() >= 3 && data.matchId.size() <= 64
+        && data.side in ['player', 'ai']
+        && isValidStringList(data.deckIds, 30)
+        && data.deck is list && data.deck.size() <= 30 && (data.deck.size() == 0 || data.deck[0] is map)
+        && data.hand is list && data.hand.size() <= 10 && (data.hand.size() == 0 || data.hand[0] is map)
+        && data.updatedAt is timestamp;
+    }
+
+    match /onlineRooms/{roomCode} {
+      allow get: if isValidRoomCode(roomCode)
+        && isVerifiedUser()
+        && (
+          (resource.data.status == 'waiting' && resource.data.guestUid == '')
+          || resource.data.hostUid == request.auth.uid
+          || (resource.data.guestUid != '' && resource.data.guestUid == request.auth.uid)
+        );
+      allow list: if isVerifiedUser()
+        && (
+          resource.data.hostUid == request.auth.uid
+          || (resource.data.guestUid != '' && resource.data.guestUid == request.auth.uid)
+        );
+      allow create: if isValidRoomCode(roomCode)
+        && isVerifiedUser()
+        && isValidOnlineRoom(incoming(), roomCode)
+        && incoming().hostUid == request.auth.uid
+        && incoming().guestUid == ''
+        && incoming().status == 'waiting'
+        && incoming().seq == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/onlineRooms/$(roomCode)/privateState/$(request.auth.uid));
+      allow update: if isValidRoomCode(roomCode)
+        && isVerifiedUser()
+        && isValidOnlineRoom(incoming(), roomCode)
+        && incoming().code == existing().code
+        && incoming().hostUid == existing().hostUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existing().status != 'abandoned'
+        && (
+          // Action 1: Heartbeat timestamp update (strictly scalar timestamp only)
+          (isRoomParticipant(existing())
+            && ((request.auth.uid == existing().hostUid
+                && incoming().diff(existing()).affectedKeys().hasOnly(['hostLastSeenMs', 'updatedAt']))
+              || (request.auth.uid == existing().guestUid
+                && incoming().diff(existing()).affectedKeys().hasOnly(['guestLastSeenMs', 'updatedAt']))))
+          ||
+          // Action 2: Guest joins an open waiting room atomically with privateState creation
+          (existing().status == 'waiting'
+            && existing().guestUid == ''
+            && request.auth.uid != existing().hostUid
+            && incoming().guestUid == request.auth.uid
+            && incoming().status == 'waiting'
+            && incoming().seq == existing().seq + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['guestUid', 'guestParticipant', 'guestLastSeenMs', 'combatLog', 'seq', 'updatedAt'])
+            && existsAfter(/databases/$(database)/documents/onlineRooms/$(roomCode)/privateState/$(request.auth.uid)))
+          ||
+          // Action 3: Lobby deck change in waiting state
+          (isRoomParticipant(existing())
+            && existing().status == 'waiting'
+            && incoming().status == 'waiting'
+            && incoming().seq == existing().seq + 1
+            && ((request.auth.uid == existing().hostUid
+                && incoming().diff(existing()).affectedKeys().hasOnly(['hostParticipant', 'hostReady', 'hostLastSeenMs', 'seq', 'updatedAt']))
+              || (request.auth.uid == existing().guestUid
+                && incoming().diff(existing()).affectedKeys().hasOnly(['guestParticipant', 'guestReady', 'guestLastSeenMs', 'seq', 'updatedAt']))))
+          ||
+          // Action 4: Lobby ready toggle / transition waiting -> mulligan when both ready
+          (isRoomParticipant(existing())
+            && existing().status == 'waiting'
+            && incoming().seq == existing().seq + 1
+            && (incoming().status == 'waiting' || (incoming().status == 'mulligan' && existing().guestUid != '' && incoming().hostReady == true && incoming().guestReady == true))
+            && incoming().diff(existing()).affectedKeys().hasOnly(['hostReady', 'guestReady', 'hostLastSeenMs', 'guestLastSeenMs', 'status', 'combatLog', 'seq', 'updatedAt']))
+          ||
+          // Action 5: Host cancels waiting room (terminal abandoned)
+          (request.auth.uid == existing().hostUid
+            && existing().status == 'waiting'
+            && incoming().status == 'abandoned'
+            && incoming().seq == existing().seq + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'endReason', 'seq', 'updatedAt']))
+          ||
+          // Action 6: Mulligan confirmation (host or guest once each; both done -> playing)
+          (isRoomParticipant(existing())
+            && existing().status == 'mulligan'
+            && incoming().status in ['mulligan', 'playing']
+            && incoming().seq == existing().seq + 1
+            && incoming().hostParticipant.golPoints == existing().hostParticipant.golPoints
+            && incoming().guestParticipant.golPoints == existing().guestParticipant.golPoints
+            && ((request.auth.uid == existing().hostUid
+                && !existing().hostMulliganDone
+                && incoming().hostMulliganDone == true
+                && incoming().diff(existing()).affectedKeys().hasOnly(['hostMulliganDone', 'hostParticipant', 'hostLastSeenMs', 'status', 'turnDeadlineMs', 'pendingTurnDraw', 'combatLog', 'lastEvent', 'seq', 'updatedAt']))
+              || (request.auth.uid == existing().guestUid
+                && !existing().guestMulliganDone
+                && incoming().guestMulliganDone == true
+                && incoming().diff(existing()).affectedKeys().hasOnly(['guestMulliganDone', 'guestParticipant', 'guestLastSeenMs', 'status', 'turnDeadlineMs', 'pendingTurnDraw', 'combatLog', 'lastEvent', 'seq', 'updatedAt']))))
+          ||
+          // Action 7: Active player claims turn-start card draw
+          (isRoomParticipant(existing())
+            && existing().status == 'playing'
+            && existing().pendingTurnDraw == true
+            && incoming().pendingTurnDraw == false
+            && incoming().status == 'playing'
+            && incoming().seq == existing().seq + 1
+            && ((existing().activeSide == 'player'
+                && request.auth.uid == existing().hostUid
+                && incoming().diff(existing()).affectedKeys().hasOnly(['pendingTurnDraw', 'hostParticipant', 'hostLastSeenMs', 'seq', 'updatedAt']))
+              || (existing().activeSide == 'ai'
+                && request.auth.uid == existing().guestUid
+                && incoming().diff(existing()).affectedKeys().hasOnly(['pendingTurnDraw', 'guestParticipant', 'guestLastSeenMs', 'seq', 'updatedAt']))))
+          ||
+          // Action 8: Active player submits card play / attack / coach power / end turn
+          (isRoomParticipant(existing())
+            && existing().status == 'playing'
+            && incoming().status in ['playing', 'finished']
+            && incoming().seq == existing().seq + 1
+            && ((existing().activeSide == 'player' && request.auth.uid == existing().hostUid)
+              || (existing().activeSide == 'ai' && request.auth.uid == existing().guestUid))
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'turnNumber',
+              'activeSide',
+              'pendingTurnDraw',
+              'turnDeadlineMs',
+              'winner',
+              'endReason',
+              'cardsPlayedCount',
+              'aiCardsPlayedCount',
+              'damageDealtToRival',
+              'damageDealtToPlayer',
+              'playerGoalsByTemplate',
+              'lastGoalScorer',
+              'combatLog',
+              'hostParticipant',
+              'guestParticipant',
+              'hostLastSeenMs',
+              'guestLastSeenMs',
+              'lastEvent',
+              'seq',
+              'updatedAt'
+            ]))
+          ||
+          // Action 9: Either participant triggers 45s timeout auto-end-turn or forfeit/abandon claim
+          (isRoomParticipant(existing())
+            && existing().status in ['mulligan', 'playing']
+            && incoming().status in ['playing', 'finished']
+            && incoming().seq == existing().seq + 1
+            && incoming().hostParticipant.golPoints == existing().hostParticipant.golPoints
+            && (existing().guestUid == '' || incoming().guestParticipant.golPoints == existing().guestParticipant.golPoints)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'turnNumber',
+              'activeSide',
+              'pendingTurnDraw',
+              'turnDeadlineMs',
+              'winner',
+              'endReason',
+              'combatLog',
+              'hostParticipant',
+              'guestParticipant',
+              'hostLastSeenMs',
+              'guestLastSeenMs',
+              'lastEvent',
+              'seq',
+              'updatedAt'
+            ]))
+          ||
+          // Action 10: Rematch request vote (terminal status remains 'finished', winner immutable)
+          (isRoomParticipant(existing())
+            && existing().status == 'finished'
+            && incoming().status == 'finished'
+            && incoming().winner == existing().winner
+            && ((request.auth.uid == existing().hostUid
+                && incoming().diff(existing()).affectedKeys().hasOnly(['hostRematch', 'hostLastSeenMs', 'updatedAt']))
+              || (request.auth.uid == existing().guestUid
+                && incoming().diff(existing()).affectedKeys().hasOnly(['guestRematch', 'guestLastSeenMs', 'updatedAt']))))
+          ||
+          // Action 11: Agreed rematch reset after both participants voted rematch
+          (isRoomParticipant(existing())
+            && existing().status == 'finished'
+            && existing().guestUid != ''
+            && existing().hostRematch == true
+            && existing().guestRematch == true
+            && incoming().status == 'mulligan'
+            && incoming().seq == existing().seq + 1
+            && incoming().winner == ''
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'matchId',
+              'status',
+              'turnNumber',
+              'activeSide',
+              'pendingTurnDraw',
+              'turnDeadlineMs',
+              'hostReady',
+              'guestReady',
+              'hostMulliganDone',
+              'guestMulliganDone',
+              'hostRematch',
+              'guestRematch',
+              'hostLastSeenMs',
+              'guestLastSeenMs',
+              'winner',
+              'endReason',
+              'cardsPlayedCount',
+              'aiCardsPlayedCount',
+              'damageDealtToRival',
+              'damageDealtToPlayer',
+              'playerGoalsByTemplate',
+              'lastGoalScorer',
+              'combatLog',
+              'hostParticipant',
+              'guestParticipant',
+              'lastEvent',
+              'seq',
+              'updatedAt'
+            ]))
+        );
+      allow delete: if false;
+
+      match /privateState/{uid} {
+        allow get: if isValidRoomCode(roomCode)
+          && isValidId(uid)
+          && isVerifiedOwner(uid)
+          && exists(/databases/$(database)/documents/onlineRooms/$(roomCode))
+          && (
+            get(/databases/$(database)/documents/onlineRooms/$(roomCode)).data.hostUid == uid
+            || get(/databases/$(database)/documents/onlineRooms/$(roomCode)).data.guestUid == uid
+          );
+        allow list: if false;
+        allow create: if isValidRoomCode(roomCode)
+          && isValidId(uid)
+          && isVerifiedOwner(uid)
+          && isValidOnlinePrivateState(incoming(), roomCode, uid)
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/onlineRooms/$(roomCode))
+          && (
+            getAfter(/databases/$(database)/documents/onlineRooms/$(roomCode)).data.hostUid == uid
+            || getAfter(/databases/$(database)/documents/onlineRooms/$(roomCode)).data.guestUid == uid
+          );
+        allow update: if isValidRoomCode(roomCode)
+          && isValidId(uid)
+          && isVerifiedOwner(uid)
+          && isValidOnlinePrivateState(incoming(), roomCode, uid)
+          && incoming().uid == existing().uid
+          && incoming().roomCode == existing().roomCode
+          && incoming().side == existing().side
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/onlineRooms/$(roomCode))
+          && (
+            getAfter(/databases/$(database)/documents/onlineRooms/$(roomCode)).data.hostUid == uid
+            || getAfter(/databases/$(database)/documents/onlineRooms/$(roomCode)).data.guestUid == uid
+          )
+          && incoming().diff(existing()).affectedKeys().hasOnly(['matchId', 'deckIds', 'deck', 'hand', 'updatedAt']);
+        allow delete: if false;
       }
     }
   }

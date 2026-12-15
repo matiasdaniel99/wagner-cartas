@@ -111,7 +111,7 @@
         },
         "unlockedCardIds": {
           "type": "array",
-          "description": "IDs of unlocked player card templates."
+          "description": "IDs of unlocked player card templates (bounded to 1200)."
         },
         "unlockedCoachIds": {
           "type": "array",
@@ -128,11 +128,15 @@
         },
         "towerClearedSeasonIds": {
           "type": "array",
-          "description": "Cleared seasons in La Torre 8x5."
+          "description": "Cleared seasons in La Torre."
         },
         "storyCampaign": {
           "type": "object",
           "description": "Optional Modo Historia progression state."
+        },
+        "kiosco": {
+          "type": "object",
+          "description": "Optional Kiosco del Álbum currency, milestone claims, and tracked wishlist state."
         },
         "tutorialCompleted": {
           "type": "boolean",
@@ -185,6 +189,112 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "OnlineRoom": {
+      "title": "OnlineRoom",
+      "description": "Public/shared 1v1 online room state identified by a 6-character alphanumeric room code (zero secret hand/deck contents).",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "6-character uppercase room code.",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z0-9]{6}$"
+        },
+        "matchId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64
+        },
+        "status": {
+          "type": "string",
+          "enum": ["waiting", "mulligan", "playing", "finished", "abandoned"]
+        },
+        "seq": { "type": "number" },
+        "hostUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "guestUid": { "type": "string", "maxLength": 128 },
+        "stadiumClubId": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "turnNumber": { "type": "number" },
+        "maxTurns": { "type": "number" },
+        "activeSide": { "type": "string", "enum": ["player", "ai"] },
+        "pendingTurnDraw": { "type": "boolean" },
+        "turnDeadlineMs": { "type": "number" },
+        "hostReady": { "type": "boolean" },
+        "guestReady": { "type": "boolean" },
+        "hostMulliganDone": { "type": "boolean" },
+        "guestMulliganDone": { "type": "boolean" },
+        "hostRematch": { "type": "boolean" },
+        "guestRematch": { "type": "boolean" },
+        "hostLastSeenMs": { "type": "number" },
+        "guestLastSeenMs": { "type": "number" },
+        "winner": { "type": "string", "enum": ["player", "ai", "draw", ""] },
+        "endReason": { "type": "string", "maxLength": 240 },
+        "cardsPlayedCount": { "type": "number" },
+        "aiCardsPlayedCount": { "type": "number" },
+        "damageDealtToRival": { "type": "number" },
+        "damageDealtToPlayer": { "type": "number" },
+        "playerGoalsByTemplate": { "type": "object" },
+        "lastGoalScorer": { "type": "object" },
+        "combatLog": { "type": "array" },
+        "hostParticipant": { "type": "object" },
+        "guestParticipant": { "type": "object" },
+        "lastEvent": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "code",
+        "matchId",
+        "status",
+        "seq",
+        "hostUid",
+        "guestUid",
+        "stadiumClubId",
+        "turnNumber",
+        "maxTurns",
+        "activeSide",
+        "pendingTurnDraw",
+        "turnDeadlineMs",
+        "hostReady",
+        "guestReady",
+        "hostMulliganDone",
+        "guestMulliganDone",
+        "hostRematch",
+        "guestRematch",
+        "hostLastSeenMs",
+        "guestLastSeenMs",
+        "winner",
+        "endReason",
+        "cardsPlayedCount",
+        "aiCardsPlayedCount",
+        "damageDealtToRival",
+        "damageDealtToPlayer",
+        "playerGoalsByTemplate",
+        "lastGoalScorer",
+        "combatLog",
+        "hostParticipant",
+        "guestParticipant",
+        "lastEvent",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OnlineRoomPrivateState": {
+      "title": "OnlineRoomPrivateState",
+      "description": "Private secret hand and deck order readable and writable exclusively by its owning participant.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "roomCode": { "type": "string", "minLength": 6, "maxLength": 6, "pattern": "^[A-Z0-9]{6}$" },
+        "matchId": { "type": "string", "minLength": 3, "maxLength": 64 },
+        "side": { "type": "string", "enum": ["player", "ai"] },
+        "deckIds": { "type": "array" },
+        "deck": { "type": "array" },
+        "hand": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "roomCode", "matchId", "side", "deckIds", "deck", "hand", "updatedAt"]
     }
   },
   "firestore": {
@@ -199,6 +309,18 @@
         "$ref": "#/entities/CloudProfileSave"
       },
       "description": "Up to 3 career save slots belonging exclusively to the authenticated user."
+    },
+    "/onlineRooms/{roomCode}": {
+      "schema": {
+        "$ref": "#/entities/OnlineRoom"
+      },
+      "description": "Public/shared board and lobby state for 1v1 private rooms by 6-char code."
+    },
+    "/onlineRooms/{roomCode}/privateState/{uid}": {
+      "schema": {
+        "$ref": "#/entities/OnlineRoomPrivateState"
+      },
+      "description": "Per-player secret hand and remaining deck order isolated from the opponent."
     }
   }
 }

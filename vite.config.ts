@@ -55,8 +55,12 @@ export default defineConfig(() => {
             /^\/El-Coloso-Newells\.html$/,
             /^\/Wagner-Cartas\.html$/,
           ],
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,webp,woff,woff2}'],
-          globIgnores: ['**/El-Coloso-Newells.html', '**/Wagner-Cartas.html'],
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,webp,woff,woff2,mp3}'],
+          globIgnores: [
+            '**/El-Coloso-Newells.html',
+            '**/Wagner-Cartas.html',
+            '**/assets/aistudio/**',
+          ],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           runtimeCaching: [
             {
