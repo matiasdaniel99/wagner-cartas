@@ -22,6 +22,22 @@ export enum OperationType {
   WRITE = 'write',
 }
 
+export interface FirestoreSyncDiagnostic {
+  stage:
+    | 'base_timestamp_rejected'
+    | 'field_rejected'
+    | 'combined_only_rejected'
+    | 'recreate_delete_denied'
+    | 'recreate_create_denied'
+    | 'unknown';
+  rejectedKeys?: string[];
+  userDocExists?: boolean;
+  userDocUpdateOk?: boolean;
+  localRuleFailures?: string[];
+  existingRuleFailures?: string[];
+  userRuleFailures?: string[];
+}
+
 export interface FirestoreErrorInfo {
   error: string;
   operationType: OperationType;
@@ -37,12 +53,14 @@ export interface FirestoreErrorInfo {
       email?: string | null;
     }[];
   };
+  diagnostic?: FirestoreSyncDiagnostic;
 }
 
 export function handleFirestoreError(
   error: unknown,
   operationType: OperationType,
   path: string | null,
+  diagnostic?: FirestoreSyncDiagnostic,
 ): never {
   const errInfo: FirestoreErrorInfo = {
     error: error instanceof Error ? error.message : String(error),
@@ -60,6 +78,7 @@ export function handleFirestoreError(
     },
     operationType,
     path,
+    ...(diagnostic ? { diagnostic } : {}),
   };
   console.error('Firestore Error: ', JSON.stringify(errInfo));
   throw new Error(JSON.stringify(errInfo));

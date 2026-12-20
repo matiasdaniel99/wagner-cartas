@@ -82,11 +82,13 @@ import {
   signOutGoogle,
 } from './firebase/firebaseClient';
 import {
+  clearKnownCloudSlots,
   deleteCloudProfile,
   saveCloudProfile,
   syncLocalAndCloudState,
   updateCloudUserSettings,
 } from './services/cloudSaveService';
+import { formatCloudSyncErrorMessage } from './services/cloudSyncError';
 import { isEditorEnabled } from './utils/featureFlags';
 import {
   DEFAULT_MENU_MUSIC_VOLUME,
@@ -172,6 +174,7 @@ export default function App() {
   const screenRef = useRef<AppScreen>(screen);
   const syncedUidRef = useRef<string | null>(null);
   const syncPromiseRef = useRef<Promise<void> | null>(null);
+  const cloudOpQueueRef = useRef<Promise<void>>(Promise.resolve());
 
   profilesRef.current = profiles;
   settingsRef.current = settings;
@@ -317,11 +320,13 @@ export default function App() {
   }, [activeMatch, catalog.clubs, screen]);
 
   const formatCloudSyncError = useCallback((error: unknown): string => {
-    const msg = error instanceof Error ? error.message.toLowerCase() : '';
-    if (msg.includes('offline') || msg.includes('network') || msg.includes('unavailable')) {
-      return 'Sin conexión a internet en este momento. Tus datos locales están a salvo.';
-    }
-    return 'No se pudo sincronizar con la nube en este momento. Tus datos locales están a salvo.';
+    return formatCloudSyncErrorMessage(error);
+  }, []);
+
+  const enqueueCloudOp = useCallback((op: () => Promise<void>): Promise<void> => {
+    const next = cloudOpQueueRef.current.then(op, op);
+    cloudOpQueueRef.current = next.catch(() => {});
+    return next;
   }, []);
 
   const runCloudSync = useCallback(
@@ -342,7 +347,7 @@ export default function App() {
       }
 
       syncedUidRef.current = user.uid;
-      const task = (async () => {
+      const task = enqueueCloudOp(async () => {
         setCloudSyncing(true);
         setCloudError(null);
         try {
@@ -400,12 +405,12 @@ export default function App() {
           setCloudSyncing(false);
           syncPromiseRef.current = null;
         }
-      })();
+      });
 
       syncPromiseRef.current = task;
       await task;
     },
-    [formatCloudSyncError],
+    [enqueueCloudOp, formatCloudSyncError],
   );
 
   useEffect(() => {
@@ -418,6 +423,7 @@ export default function App() {
       setAuthReady(true);
       if (!user) {
         syncedUidRef.current = null;
+        clearKnownCloudSlots();
         setLastSyncedAt(null);
       }
     });
@@ -433,57 +439,51 @@ export default function App() {
   const syncProfileToCloud = useCallback(
     (profile: Profile) => {
       if (!cloudUser || !cloudUser.emailVerified || isRunningFromLocalFile()) return;
-      void (async () => {
+      const uid = cloudUser.uid;
+      void enqueueCloudOp(async () => {
         try {
-          if (syncPromiseRef.current) {
-            await syncPromiseRef.current.catch(() => {});
-          }
-          await saveCloudProfile(cloudUser.uid, profile);
+          await saveCloudProfile(uid, profile);
           setLastSyncedAt(new Date().toISOString());
           setCloudError(null);
         } catch (error) {
           setCloudError(formatCloudSyncError(error));
         }
-      })();
+      });
     },
-    [cloudUser, formatCloudSyncError],
+    [cloudUser, enqueueCloudOp, formatCloudSyncError],
   );
 
   const syncDeleteProfileToCloud = useCallback(
     (profileId: string) => {
       if (!cloudUser || !cloudUser.emailVerified || isRunningFromLocalFile()) return;
-      void (async () => {
+      const uid = cloudUser.uid;
+      void enqueueCloudOp(async () => {
         try {
-          if (syncPromiseRef.current) {
-            await syncPromiseRef.current.catch(() => {});
-          }
-          await deleteCloudProfile(cloudUser.uid, profileId);
+          await deleteCloudProfile(uid, profileId);
           setLastSyncedAt(new Date().toISOString());
           setCloudError(null);
         } catch (error) {
           setCloudError(formatCloudSyncError(error));
         }
-      })();
+      });
     },
-    [cloudUser, formatCloudSyncError],
+    [cloudUser, enqueueCloudOp, formatCloudSyncError],
   );
 
   const syncSettingsToCloud = useCallback(
     (nextSettings: GameSettings) => {
       if (!cloudUser || !cloudUser.emailVerified || isRunningFromLocalFile()) return;
-      void (async () => {
+      const user = cloudUser;
+      void enqueueCloudOp(async () => {
         try {
-          if (syncPromiseRef.current) {
-            await syncPromiseRef.current.catch(() => {});
-          }
-          await updateCloudUserSettings(cloudUser.uid, cloudUser, nextSettings);
+          await updateCloudUserSettings(user.uid, user, nextSettings);
           setLastSyncedAt(new Date().toISOString());
         } catch (error) {
           setCloudError(formatCloudSyncError(error));
         }
-      })();
+      });
     },
-    [cloudUser, formatCloudSyncError],
+    [cloudUser, enqueueCloudOp, formatCloudSyncError],
   );
 
   const handleCloudSignIn = useCallback(async () => {
@@ -491,19 +491,22 @@ export default function App() {
     setCloudSyncing(true);
     try {
       const user = await signInWithGoogle();
+      syncedUidRef.current = null;
       setCloudUser(user);
       setAuthReady(true);
+      await runCloudSync(user, { autoEnterMenuFromIntro: true, force: true });
     } catch (error) {
       setCloudError(mapAuthErrorToSpanish(error));
       setCloudSyncing(false);
     }
-  }, []);
+  }, [runCloudSync]);
 
   const handleCloudSignOut = useCallback(async () => {
     setCloudError(null);
     try {
       await signOutGoogle();
       syncedUidRef.current = null;
+      clearKnownCloudSlots();
       setCloudUser(null);
       setLastSyncedAt(null);
     } catch (error) {
@@ -513,8 +516,27 @@ export default function App() {
 
   const handleCloudSyncNow = useCallback(async () => {
     if (!cloudUser) return;
+    setCloudError(null);
+    try {
+      await cloudUser.reload();
+      await cloudUser.getIdToken(true);
+    } catch (error) {
+      const code =
+        typeof error === 'object' && error !== null && 'code' in error
+          ? String((error as { code?: unknown }).code)
+          : '';
+      if (
+        code === 'auth/user-token-expired' ||
+        code === 'auth/invalid-user-token' ||
+        code === 'auth/requires-recent-login' ||
+        code === 'auth/user-disabled'
+      ) {
+        setCloudError(formatCloudSyncError(error));
+        return;
+      }
+    }
     await runCloudSync(cloudUser, { autoEnterMenuFromIntro: false, force: true });
-  }, [cloudUser, runCloudSync]);
+  }, [cloudUser, formatCloudSyncError, runCloudSync]);
 
   const cloudAccountProps = useMemo<CloudAccountStateProps>(
     () => ({

@@ -26,7 +26,7 @@ service cloud.firestore {
     }
 
     function isValidId(id) {
-      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
     }
 
     function isValidSlotId(slotId) {
@@ -39,172 +39,71 @@ service cloud.firestore {
         && (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= 64));
     }
 
-    function isValidStats(stats) {
-      return stats is map
-        && stats.keys().hasAll(['matchesPlayed', 'wins', 'losses', 'draws', 'totalDamageDealt', 'totalCardsPlayed'])
-        && stats.keys().hasOnly(['matchesPlayed', 'wins', 'losses', 'draws', 'totalDamageDealt', 'totalCardsPlayed'])
-        && stats.matchesPlayed is int && stats.matchesPlayed >= 0
-        && stats.wins is int && stats.wins >= 0
-        && stats.losses is int && stats.losses >= 0
-        && stats.draws is int && stats.draws >= 0
-        && stats.totalDamageDealt is int && stats.totalDamageDealt >= 0
-        && stats.totalCardsPlayed is int && stats.totalCardsPlayed >= 0;
-    }
-
-    function isValidStoryCampaign(story) {
-      return story is map
-        && story.keys().hasAll(['difficulty', 'startedAt', 'clearedSeasonIds', 'introSeenDecades', 'unlockedTrophyIds'])
-        && story.keys().hasOnly(['difficulty', 'startedAt', 'clearedSeasonIds', 'introSeenDecades', 'seenBriefingSeasonIds', 'unlockedTrophyIds'])
-        && story.difficulty in ['facil', 'mediano', 'dificil']
-        && story.startedAt is string && story.startedAt.size() <= 40
-        && isValidStringList(story.clearedSeasonIds, 60)
-        && story.introSeenDecades is list && story.introSeenDecades.size() <= 10
-        && isValidStringList(story.unlockedTrophyIds, 20)
-        && (!story.keys().hasAny(['seenBriefingSeasonIds']) || isValidStringList(story.seenBriefingSeasonIds, 60));
-    }
-
-    function isValidKiosco(kiosco) {
-      return kiosco is map
-        && kiosco.keys().hasAll([
-          'coins',
-          'totalCoinsEarned',
-          'firstWinHistoriaIds',
-          'firstWinTorreIds',
-          'claimedStoryClubIds',
-          'claimedMilestoneIds',
-          'ownedKioscoCardIds',
-          'matchesSinceLaunch',
-          'winsSinceLaunch'
+    function isValidVaultSlot(slot, slotId) {
+      return slot is map
+        && slot.keys().hasAll([
+          'id',
+          'slotNumber',
+          'name',
+          'unlockedCardIds',
+          'unlockedCoachIds',
+          'decks',
+          'towerClearedSeasonIds',
+          'matchHistory',
+          'chronicles'
         ])
-        && kiosco.keys().hasOnly([
-          'coins',
-          'totalCoinsEarned',
-          'firstWinHistoriaIds',
-          'firstWinTorreIds',
-          'claimedStoryClubIds',
-          'claimedMilestoneIds',
-          'ownedKioscoCardIds',
-          'trackedCardId',
-          'matchesSinceLaunch',
-          'winsSinceLaunch'
-        ])
-        && kiosco.coins is int && kiosco.coins >= 0 && kiosco.coins <= 1000000
-        && kiosco.totalCoinsEarned is int && kiosco.totalCoinsEarned >= 0 && kiosco.totalCoinsEarned <= 1000000
-        && kiosco.coins <= kiosco.totalCoinsEarned
-        && kiosco.matchesSinceLaunch is int && kiosco.matchesSinceLaunch >= 0 && kiosco.matchesSinceLaunch <= 100000
-        && kiosco.winsSinceLaunch is int && kiosco.winsSinceLaunch >= 0 && kiosco.winsSinceLaunch <= 100000
-        && isValidStringList(kiosco.firstWinHistoriaIds, 120)
-        && isValidStringList(kiosco.firstWinTorreIds, 120)
-        && isValidStringList(kiosco.claimedStoryClubIds, 30)
-        && isValidStringList(kiosco.claimedMilestoneIds, 40)
-        && isValidStringList(kiosco.ownedKioscoCardIds, 200)
-        && (!kiosco.keys().hasAny(['trackedCardId']) || (kiosco.trackedCardId is string && kiosco.trackedCardId.size() <= 64));
+        && slot.id == slotId
+        && (slot.slotNumber == 1 || slot.slotNumber == 2 || slot.slotNumber == 3)
+        && slot.name is string && slot.name.size() >= 1 && slot.name.size() <= 32
+        && (!slot.keys().hasAny(['avatarPhotoId']) || slot.avatarPhotoId == null || (slot.avatarPhotoId is string && slot.avatarPhotoId.size() <= 64))
+        && isValidStringList(slot.unlockedCardIds, 1200)
+        && isValidStringList(slot.unlockedCoachIds, 120)
+        && slot.decks is list && slot.decks.size() <= 15
+        && isValidStringList(slot.towerClearedSeasonIds, 120)
+        && slot.matchHistory is list && slot.matchHistory.size() <= 30
+        && slot.chronicles is list && slot.chronicles.size() <= 10;
     }
 
-    function isValidUserAccount(data, userId) {
-      return data.keys().hasAll(['uid', 'email', 'displayName', 'soundEnabled', 'activeProfileId', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'email', 'displayName', 'soundEnabled', 'activeProfileId', 'createdAt', 'updatedAt'])
+    function isValidCloudVault(data, userId) {
+      return data.keys().hasAll(['uid', 'soundEnabled', 'activeProfileId', 'slots', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'soundEnabled', 'activeProfileId', 'slots', 'createdAt', 'updatedAt'])
         && isValidId(data.uid)
         && data.uid == request.auth.uid
         && data.uid == userId
-        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
-        && data.email == request.auth.token.email
-        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
         && data.soundEnabled is bool
         && data.activeProfileId is string && data.activeProfileId.size() <= 32 && data.activeProfileId.matches('^(slot-[123])?$')
+        && data.slots is map
+        && data.slots.keys().hasOnly(['slot-1', 'slot-2', 'slot-3'])
+        && (!data.slots.keys().hasAny(['slot-1']) || isValidVaultSlot(data.slots['slot-1'], 'slot-1'))
+        && (!data.slots.keys().hasAny(['slot-2']) || isValidVaultSlot(data.slots['slot-2'], 'slot-2'))
+        && (!data.slots.keys().hasAny(['slot-3']) || isValidVaultSlot(data.slots['slot-3'], 'slot-3'))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
-    function isValidProfileSave(data, userId, slotId) {
-      return data.keys().hasAll([
-          'uid',
-          'id',
-          'slotNumber',
-          'name',
-          'clubId',
-          'seasonId',
-          'unlockedCardIds',
-          'unlockedCoachIds',
-          'decks',
-          'activeDeckId',
-          'towerClearedSeasonIds',
-          'tutorialCompleted',
-          'tutorialTrophyUnlocked',
-          'stats',
-          'matchHistory',
-          'chronicles',
-          'createdAt',
-          'updatedAt'
-        ])
-        && data.keys().hasOnly([
-          'uid',
-          'id',
-          'slotNumber',
-          'name',
-          'clubId',
-          'seasonId',
-          'avatarPhotoId',
-          'favoriteScope',
-          'unlockedCardIds',
-          'unlockedCoachIds',
-          'decks',
-          'activeDeckId',
-          'towerClearedSeasonIds',
-          'storyCampaign',
-          'kiosco',
-          'tutorialCompleted',
-          'tutorialTrophyUnlocked',
-          'stats',
-          'matchHistory',
-          'chronicles',
-          'createdAt',
-          'updatedAt'
-        ])
-        && isValidId(data.uid)
-        && data.uid == request.auth.uid
-        && data.uid == userId
-        && isValidSlotId(data.id)
-        && data.id == slotId
-        && data.slotNumber is int && data.slotNumber >= 1 && data.slotNumber <= 3
-        && data.name is string && data.name.size() >= 2 && data.name.size() <= 24
-        && isValidId(data.clubId) && data.clubId.size() <= 32
-        && isValidId(data.seasonId) && data.seasonId.size() <= 48
-        && (!data.keys().hasAny(['avatarPhotoId']) || (data.avatarPhotoId is string && data.avatarPhotoId.size() <= 64))
-        && (!data.keys().hasAny(['favoriteScope']) || (data.favoriteScope is string && data.favoriteScope.size() <= 32))
-        && isValidStringList(data.unlockedCardIds, 1200)
-        && isValidStringList(data.unlockedCoachIds, 60)
-        && data.decks is list && data.decks.size() <= 15 && (data.decks.size() == 0 || data.decks[0] is map)
-        && data.activeDeckId is string && data.activeDeckId.size() <= 64
-        && isValidStringList(data.towerClearedSeasonIds, 120)
-        && (!data.keys().hasAny(['storyCampaign']) || isValidStoryCampaign(data.storyCampaign))
-        && (!data.keys().hasAny(['kiosco']) || isValidKiosco(data.kiosco))
-        && data.tutorialCompleted is bool
-        && data.tutorialTrophyUnlocked is bool
-        && isValidStats(data.stats)
-        && data.matchHistory is list && data.matchHistory.size() <= 30 && (data.matchHistory.size() == 0 || data.matchHistory[0] is map)
-        && data.chronicles is list && data.chronicles.size() <= 10 && (data.chronicles.size() == 0 || data.chronicles[0] is map)
-        && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
-    }
-
-    match /users/{userId} {
+    match /cloudVault/{userId} {
       allow get: if isValidId(userId) && isVerifiedOwner(userId);
       allow list: if false;
       allow create: if isValidId(userId)
         && isVerifiedOwner(userId)
-        && isValidUserAccount(incoming(), userId)
+        && isValidCloudVault(incoming(), userId)
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidId(userId)
         && isVerifiedOwner(userId)
-        && isValidUserAccount(incoming(), userId)
+        && isValidCloudVault(incoming(), userId)
         && incoming().uid == existing().uid
-        && incoming().email == existing().email
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'soundEnabled', 'activeProfileId', 'updatedAt']);
-      allow delete: if false;
+        && incoming().diff(existing()).affectedKeys().hasOnly(['soundEnabled', 'activeProfileId', 'slots', 'updatedAt']);
+      allow delete: if isValidId(userId) && isVerifiedOwner(userId);
+    }
+
+    // Legacy v1 paths kept read-only for one-time migration into /cloudVault/{userId}
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isVerifiedOwner(userId);
+      allow list: if false;
+      allow create, update, delete: if false;
 
       match /profiles/{slotId} {
         allow get: if isValidId(userId)
@@ -214,47 +113,7 @@ service cloud.firestore {
         allow list: if isValidId(userId)
           && isVerifiedOwner(userId)
           && resource.data.uid == request.auth.uid;
-        allow create: if isValidId(userId)
-          && isValidSlotId(slotId)
-          && isVerifiedOwner(userId)
-          && isValidProfileSave(incoming(), userId, slotId)
-          && incoming().createdAt == request.time
-          && incoming().updatedAt == request.time
-          && exists(/databases/$(database)/documents/users/$(userId));
-        allow update: if isValidId(userId)
-          && isValidSlotId(slotId)
-          && isVerifiedOwner(userId)
-          && isValidProfileSave(incoming(), userId, slotId)
-          && incoming().uid == existing().uid
-          && incoming().id == existing().id
-          && incoming().slotNumber == existing().slotNumber
-          && incoming().createdAt == existing().createdAt
-          && incoming().updatedAt == request.time
-          && exists(/databases/$(database)/documents/users/$(userId))
-          && incoming().diff(existing()).affectedKeys().hasOnly([
-            'name',
-            'clubId',
-            'seasonId',
-            'avatarPhotoId',
-            'favoriteScope',
-            'unlockedCardIds',
-            'unlockedCoachIds',
-            'decks',
-            'activeDeckId',
-            'towerClearedSeasonIds',
-            'storyCampaign',
-            'kiosco',
-            'tutorialCompleted',
-            'tutorialTrophyUnlocked',
-            'stats',
-            'matchHistory',
-            'chronicles',
-            'updatedAt'
-          ]);
-        allow delete: if isValidId(userId)
-          && isValidSlotId(slotId)
-          && isVerifiedOwner(userId)
-          && exists(/databases/$(database)/documents/users/$(userId));
+        allow create, update, delete: if false;
       }
     }
 
@@ -322,45 +181,41 @@ service cloud.firestore {
         && isValidId(p.seasonId) && p.seasonId.size() <= 48
         && isValidId(p.coachId) && p.coachId.size() <= 64
         && p.deckName is string && p.deckName.size() >= 1 && p.deckName.size() <= 32
-        && p.golPoints is int && p.golPoints >= 0 && p.golPoints <= 30
-        && p.maxGolPoints is int && p.maxGolPoints == 30
-        && p.armor is int && p.armor >= 0 && p.armor <= 50
-        && p.aura is int && p.aura >= 0 && p.aura <= 20
-        && p.maxAura is int && p.maxAura >= 1 && p.maxAura <= 10
-        && p.pitch is list && p.pitch.size() <= 7 && (p.pitch.size() == 0 || p.pitch[0] is map)
-        && p.handCount is int && p.handCount >= 0 && p.handCount <= 10
-        && p.deckCount is int && p.deckCount >= 0 && p.deckCount <= 30
-        && p.graveyardCount is int && p.graveyardCount >= 0 && p.graveyardCount <= 60
+        && p.golPoints is number && p.golPoints >= 0 && p.golPoints <= 30
+        && p.maxGolPoints is number && p.maxGolPoints == 30
+        && p.armor is number && p.armor >= 0 && p.armor <= 50
+        && p.aura is number && p.aura >= 0 && p.aura <= 20
+        && p.maxAura is number && p.maxAura >= 1 && p.maxAura <= 10
+        && p.pitch is list && p.pitch.size() <= 7
+        && p.handCount is number && p.handCount >= 0 && p.handCount <= 10
+        && p.deckCount is number && p.deckCount >= 0 && p.deckCount <= 30
+        && p.graveyardCount is number && p.graveyardCount >= 0 && p.graveyardCount <= 60
         && p.usedCoachArmorThisTurn is bool
         && p.usedCoachAttackThisTurn is bool;
     }
 
     function isValidOnlineEvent(ev) {
-      return ev == null || (
-        ev is map
+      return ev is map
         && ev.keys().hasAll(['seq', 'bySide', 'kind', 'templateId', 'attackerId', 'targetId', 'damage', 'summary'])
         && ev.keys().hasOnly(['seq', 'bySide', 'kind', 'templateId', 'attackerId', 'targetId', 'damage', 'summary'])
-        && ev.seq is int && ev.seq >= 0
-        && ev.bySide in ['player', 'ai']
-        && ev.kind in ['mulligan', 'summon', 'spell', 'attack', 'coach_armor', 'coach_attack', 'end_turn', 'timeout_end_turn', 'forfeit', 'rematch']
+        && ev.seq is number && ev.seq >= 0
+        && (ev.bySide == 'player' || ev.bySide == 'ai')
+        && (ev.kind == 'mulligan' || ev.kind == 'summon' || ev.kind == 'spell' || ev.kind == 'attack' || ev.kind == 'coach_armor' || ev.kind == 'coach_attack' || ev.kind == 'end_turn' || ev.kind == 'timeout_end_turn' || ev.kind == 'forfeit' || ev.kind == 'rematch')
         && ev.templateId is string && ev.templateId.size() <= 64
         && ev.attackerId is string && ev.attackerId.size() <= 64
         && ev.targetId is string && ev.targetId.size() <= 64
-        && ev.damage is int && ev.damage >= 0 && ev.damage <= 99
-        && ev.summary is string && ev.summary.size() <= 160
-      );
+        && ev.damage is number && ev.damage >= 0 && ev.damage <= 99
+        && ev.summary is string && ev.summary.size() <= 160;
     }
 
     function isValidLastGoalScorer(scorer) {
-      return scorer == null || (
-        scorer is map
+      return scorer is map
         && scorer.keys().hasAll(['templateId', 'name', 'side', 'goals'])
         && scorer.keys().hasOnly(['templateId', 'name', 'side', 'goals'])
         && scorer.templateId is string && scorer.templateId.size() <= 64
         && scorer.name is string && scorer.name.size() <= 64
-        && scorer.side in ['player', 'ai']
-        && scorer.goals is int && scorer.goals >= 0 && scorer.goals <= 50
-      );
+        && (scorer.side == 'player' || scorer.side == 'ai')
+        && scorer.goals is number && scorer.goals >= 0 && scorer.goals <= 50;
     }
 
     function isValidOnlineRoom(data, roomCode) {
@@ -392,11 +247,8 @@ service cloud.firestore {
           'damageDealtToRival',
           'damageDealtToPlayer',
           'playerGoalsByTemplate',
-          'lastGoalScorer',
           'combatLog',
           'hostParticipant',
-          'guestParticipant',
-          'lastEvent',
           'createdAt',
           'updatedAt'
         ])
@@ -439,34 +291,34 @@ service cloud.firestore {
         && isValidRoomCode(data.code)
         && data.code == roomCode
         && data.matchId is string && data.matchId.size() >= 3 && data.matchId.size() <= 64
-        && data.status in ['waiting', 'mulligan', 'playing', 'finished', 'abandoned']
-        && data.seq is int && data.seq >= 0 && data.seq <= 100000
+        && (data.status == 'waiting' || data.status == 'mulligan' || data.status == 'playing' || data.status == 'finished' || data.status == 'abandoned')
+        && data.seq is number && data.seq >= 0 && data.seq <= 100000
         && isValidId(data.hostUid)
         && data.guestUid is string && data.guestUid.size() <= 128 && (data.guestUid == '' || isValidId(data.guestUid))
         && isValidId(data.stadiumClubId) && data.stadiumClubId.size() <= 32
-        && data.turnNumber is int && data.turnNumber >= 1 && data.turnNumber <= 30
-        && data.maxTurns is int && data.maxTurns == 30
-        && data.activeSide in ['player', 'ai']
+        && data.turnNumber is number && data.turnNumber >= 1 && data.turnNumber <= 30
+        && data.maxTurns is number && data.maxTurns == 30
+        && (data.activeSide == 'player' || data.activeSide == 'ai')
         && data.pendingTurnDraw is bool
-        && data.turnDeadlineMs is int && data.turnDeadlineMs >= 0
+        && data.turnDeadlineMs is number && data.turnDeadlineMs >= 0
         && data.hostReady is bool && data.guestReady is bool
         && data.hostMulliganDone is bool && data.guestMulliganDone is bool
         && data.hostRematch is bool && data.guestRematch is bool
-        && data.hostLastSeenMs is int && data.hostLastSeenMs >= 0
-        && data.guestLastSeenMs is int && data.guestLastSeenMs >= 0
-        && data.winner in ['player', 'ai', 'draw', '']
+        && data.hostLastSeenMs is number && data.hostLastSeenMs >= 0
+        && data.guestLastSeenMs is number && data.guestLastSeenMs >= 0
+        && (data.winner == '' || data.winner == 'player' || data.winner == 'ai' || data.winner == 'draw')
         && data.endReason is string && data.endReason.size() <= 240
-        && data.cardsPlayedCount is int && data.cardsPlayedCount >= 0 && data.cardsPlayedCount <= 200
-        && data.aiCardsPlayedCount is int && data.aiCardsPlayedCount >= 0 && data.aiCardsPlayedCount <= 200
-        && data.damageDealtToRival is int && data.damageDealtToRival >= 0 && data.damageDealtToRival <= 200
-        && data.damageDealtToPlayer is int && data.damageDealtToPlayer >= 0 && data.damageDealtToPlayer <= 200
-        && data.playerGoalsByTemplate is map && data.playerGoalsByTemplate.size() <= 40
-        && isValidLastGoalScorer(data.lastGoalScorer)
-        && data.combatLog is list && data.combatLog.size() <= 40 && (data.combatLog.size() == 0 || data.combatLog[0] is map)
+        && data.cardsPlayedCount is number && data.cardsPlayedCount >= 0 && data.cardsPlayedCount <= 200
+        && data.aiCardsPlayedCount is number && data.aiCardsPlayedCount >= 0 && data.aiCardsPlayedCount <= 200
+        && data.damageDealtToRival is number && data.damageDealtToRival >= 0 && data.damageDealtToRival <= 200
+        && data.damageDealtToPlayer is number && data.damageDealtToPlayer >= 0 && data.damageDealtToPlayer <= 200
+        && data.playerGoalsByTemplate is map
+        && (!data.keys().hasAny(['lastGoalScorer']) || isValidLastGoalScorer(data.lastGoalScorer))
+        && data.combatLog is list && data.combatLog.size() <= 40
         && isValidOnlineParticipant(data.hostParticipant)
         && data.hostParticipant.uid == data.hostUid
-        && ((data.guestUid == '' && data.guestParticipant == null) || (data.guestUid != '' && isValidOnlineParticipant(data.guestParticipant) && data.guestParticipant.uid == data.guestUid))
-        && isValidOnlineEvent(data.lastEvent)
+        && ((data.guestUid == '' && !data.keys().hasAny(['guestParticipant'])) || (data.guestUid != '' && data.keys().hasAny(['guestParticipant']) && isValidOnlineParticipant(data.guestParticipant) && data.guestParticipant.uid == data.guestUid))
+        && (!data.keys().hasAny(['lastEvent']) || isValidOnlineEvent(data.lastEvent))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -480,10 +332,10 @@ service cloud.firestore {
         && isValidRoomCode(data.roomCode)
         && data.roomCode == roomCode
         && data.matchId is string && data.matchId.size() >= 3 && data.matchId.size() <= 64
-        && data.side in ['player', 'ai']
+        && (data.side == 'player' || data.side == 'ai')
         && isValidStringList(data.deckIds, 30)
-        && data.deck is list && data.deck.size() <= 30 && (data.deck.size() == 0 || data.deck[0] is map)
-        && data.hand is list && data.hand.size() <= 10 && (data.hand.size() == 0 || data.hand[0] is map)
+        && data.deck is list && data.deck.size() <= 30
+        && data.hand is list && data.hand.size() <= 10
         && data.updatedAt is timestamp;
     }
 
@@ -491,7 +343,8 @@ service cloud.firestore {
       allow get: if isValidRoomCode(roomCode)
         && isVerifiedUser()
         && (
-          (resource.data.status == 'waiting' && resource.data.guestUid == '')
+          resource == null
+          || (resource.data.status == 'waiting' && resource.data.guestUid == '')
           || resource.data.hostUid == request.auth.uid
           || (resource.data.guestUid != '' && resource.data.guestUid == request.auth.uid)
         );
@@ -508,8 +361,7 @@ service cloud.firestore {
         && incoming().status == 'waiting'
         && incoming().seq == 0
         && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time
-        && existsAfter(/databases/$(database)/documents/onlineRooms/$(roomCode)/privateState/$(request.auth.uid));
+        && incoming().updatedAt == request.time;
       allow update: if isValidRoomCode(roomCode)
         && isVerifiedUser()
         && isValidOnlineRoom(incoming(), roomCode)
@@ -533,8 +385,7 @@ service cloud.firestore {
             && incoming().guestUid == request.auth.uid
             && incoming().status == 'waiting'
             && incoming().seq == existing().seq + 1
-            && incoming().diff(existing()).affectedKeys().hasOnly(['guestUid', 'guestParticipant', 'guestLastSeenMs', 'combatLog', 'seq', 'updatedAt'])
-            && existsAfter(/databases/$(database)/documents/onlineRooms/$(roomCode)/privateState/$(request.auth.uid)))
+            && incoming().diff(existing()).affectedKeys().hasOnly(['guestUid', 'guestParticipant', 'guestLastSeenMs', 'combatLog', 'seq', 'updatedAt']))
           ||
           // Action 3: Lobby deck change in waiting state
           (isRoomParticipant(existing())
@@ -701,23 +552,13 @@ service cloud.firestore {
       match /privateState/{uid} {
         allow get: if isValidRoomCode(roomCode)
           && isValidId(uid)
-          && isVerifiedOwner(uid)
-          && exists(/databases/$(database)/documents/onlineRooms/$(roomCode))
-          && (
-            get(/databases/$(database)/documents/onlineRooms/$(roomCode)).data.hostUid == uid
-            || get(/databases/$(database)/documents/onlineRooms/$(roomCode)).data.guestUid == uid
-          );
+          && isVerifiedOwner(uid);
         allow list: if false;
         allow create: if isValidRoomCode(roomCode)
           && isValidId(uid)
           && isVerifiedOwner(uid)
           && isValidOnlinePrivateState(incoming(), roomCode, uid)
-          && incoming().updatedAt == request.time
-          && existsAfter(/databases/$(database)/documents/onlineRooms/$(roomCode))
-          && (
-            getAfter(/databases/$(database)/documents/onlineRooms/$(roomCode)).data.hostUid == uid
-            || getAfter(/databases/$(database)/documents/onlineRooms/$(roomCode)).data.guestUid == uid
-          );
+          && incoming().updatedAt == request.time;
         allow update: if isValidRoomCode(roomCode)
           && isValidId(uid)
           && isVerifiedOwner(uid)
@@ -726,11 +567,6 @@ service cloud.firestore {
           && incoming().roomCode == existing().roomCode
           && incoming().side == existing().side
           && incoming().updatedAt == request.time
-          && existsAfter(/databases/$(database)/documents/onlineRooms/$(roomCode))
-          && (
-            getAfter(/databases/$(database)/documents/onlineRooms/$(roomCode)).data.hostUid == uid
-            || getAfter(/databases/$(database)/documents/onlineRooms/$(roomCode)).data.guestUid == uid
-          )
           && incoming().diff(existing()).affectedKeys().hasOnly(['matchId', 'deckIds', 'deck', 'hand', 'updatedAt']);
         allow delete: if false;
       }

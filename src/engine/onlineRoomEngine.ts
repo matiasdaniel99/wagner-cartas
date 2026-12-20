@@ -20,7 +20,6 @@ import {
 import {
   MAX_AURA,
   MAX_HAND_SIZE,
-  MAX_TURNS,
   RngFn,
   STARTING_AURA,
   STARTING_GOL_POINTS,
@@ -32,6 +31,7 @@ export const ONLINE_ROOM_CODE_LENGTH = 6;
 export const ONLINE_TURN_SECONDS = 45;
 export const ONLINE_TURN_MS = ONLINE_TURN_SECONDS * 1000;
 export const ONLINE_ABANDON_MS = 60 * 1000;
+export const ONLINE_MAX_TURNS = 30;
 
 const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -162,6 +162,25 @@ export function generateRoomCode(rng: RngFn = Math.random): string {
   return out;
 }
 
+const utf8Encoder = new TextEncoder();
+
+export function truncateUtf8(raw: string, maxBytes: number, fallback = ''): string {
+  const source = raw ?? '';
+  if (maxBytes <= 0) return fallback;
+  if (utf8Encoder.encode(source).length <= maxBytes) {
+    return source.length > 0 ? source : fallback;
+  }
+  let out = '';
+  let usedBytes = 0;
+  for (const ch of source) {
+    const chBytes = utf8Encoder.encode(ch).length;
+    if (usedBytes + chBytes > maxBytes) break;
+    out += ch;
+    usedBytes += chBytes;
+  }
+  return out.length > 0 ? out : fallback;
+}
+
 export function getOnlineDeckOptions(
   profile: Profile,
   catalog: CatalogData,
@@ -272,7 +291,7 @@ export function createOnlineRoomDraft(params: {
     guestUid: '',
     stadiumClubId,
     turnNumber: 1,
-    maxTurns: MAX_TURNS,
+    maxTurns: ONLINE_MAX_TURNS,
     activeSide: 'player',
     pendingTurnDraw: false,
     turnDeadlineMs: 0,

@@ -25,6 +25,7 @@ import {
   isEligibleOnlineTurnTimeout,
   isValidRoomCode,
   normalizeRoomCode,
+  truncateUtf8,
 } from './onlineRoomEngine';
 import { playCardFromHand, resolveAttack } from './matchEngine';
 
@@ -81,7 +82,7 @@ function makeTestProfile(id: string, name: string, clubId = 'nob'): Profile {
   };
 }
 
-test('Room code normalization, validation, and generation follow 6-char uppercase contract', () => {
+test('Room code normalization, validation, generation, and UTF-8 truncation follow Firestore constraints', () => {
   assert.equal(normalizeRoomCode(' ab-12_cdef '), 'AB12CD');
   assert.equal(isValidRoomCode('AB12CD'), true);
   assert.equal(isValidRoomCode('AB12C'), false);
@@ -90,6 +91,11 @@ test('Room code normalization, validation, and generation follow 6-char uppercas
   const generated = generateRoomCode(makeSeededRng(42));
   assert.equal(generated.length, 6);
   assert.equal(isValidRoomCode(generated), true);
+
+  const accentedName = truncateUtf8('Campeón Histórico Ñuls 🏆🔥⚽', 24, 'Jugador');
+  assert.ok(new TextEncoder().encode(accentedName).length <= 24);
+  assert.ok(accentedName.length >= 1);
+  assert.equal(truncateUtf8('', 32, 'Plantel Titular'), 'Plantel Titular');
 });
 
 test('getOnlineDeckOptions allows custom decks containing Kiosco cards', () => {

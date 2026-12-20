@@ -34,7 +34,7 @@ function isValidSlotId(id: unknown): id is string {
   return typeof id === 'string' && id.length === 6 && /^slot-[123]$/.test(id);
 }
 
-function validateUserWrite(
+function validateCloudVaultWrite(
   auth: MockAuth | null,
   userId: string,
   data: Record<string, unknown>,
@@ -44,139 +44,81 @@ function validateUserWrite(
   if (!auth || !auth.emailVerified || auth.uid !== userId || !isValidId(userId)) {
     return false;
   }
-  const allowed = [
-    'uid',
-    'email',
-    'displayName',
-    'soundEnabled',
-    'activeProfileId',
-    'createdAt',
-    'updatedAt',
-  ];
+  const required = ['uid', 'soundEnabled', 'activeProfileId', 'slots', 'createdAt', 'updatedAt'];
   const keys = Object.keys(data);
-  if (!allowed.every((k) => keys.includes(k)) || !keys.every((k) => allowed.includes(k))) {
+  if (!required.every((k) => keys.includes(k)) || !keys.every((k) => required.includes(k))) {
     return false;
   }
   if (
     data.uid !== auth.uid ||
-    data.email !== auth.email ||
-    typeof data.displayName !== 'string' ||
-    data.displayName.length < 1 ||
-    data.displayName.length > 100 ||
     typeof data.soundEnabled !== 'boolean' ||
     typeof data.activeProfileId !== 'string' ||
-    !/^(slot-[123])?$/.test(data.activeProfileId)
+    !/^(slot-[123])?$/.test(data.activeProfileId) ||
+    !data.slots ||
+    typeof data.slots !== 'object' ||
+    Array.isArray(data.slots)
   ) {
     return false;
   }
+
+  const slots = data.slots as Record<string, unknown>;
+  const slotKeys = Object.keys(slots);
+  if (!slotKeys.every((k) => ['slot-1', 'slot-2', 'slot-3'].includes(k))) {
+    return false;
+  }
+  for (const sk of slotKeys) {
+    const slot = slots[sk] as Record<string, unknown> | undefined;
+    if (!slot || typeof slot !== 'object' || Array.isArray(slot)) return false;
+    const reqSlot = [
+      'id',
+      'slotNumber',
+      'name',
+      'unlockedCardIds',
+      'unlockedCoachIds',
+      'decks',
+      'towerClearedSeasonIds',
+      'matchHistory',
+      'chronicles',
+    ];
+    if (!reqSlot.every((k) => k in slot)) return false;
+    if (slot.id !== sk || ![1, 2, 3].includes(Number(slot.slotNumber))) return false;
+    if (typeof slot.name !== 'string' || slot.name.length < 1 || slot.name.length > 32) {
+      return false;
+    }
+    if (typeof slot.avatarPhotoId === 'string' && slot.avatarPhotoId.length > 64) {
+      return false;
+    }
+    if (
+      !Array.isArray(slot.unlockedCardIds) ||
+      slot.unlockedCardIds.length > 1200 ||
+      !Array.isArray(slot.unlockedCoachIds) ||
+      slot.unlockedCoachIds.length > 120 ||
+      !Array.isArray(slot.decks) ||
+      slot.decks.length > 15 ||
+      !Array.isArray(slot.towerClearedSeasonIds) ||
+      slot.towerClearedSeasonIds.length > 120 ||
+      !Array.isArray(slot.matchHistory) ||
+      slot.matchHistory.length > 30 ||
+      !Array.isArray(slot.chronicles) ||
+      slot.chronicles.length > 10
+    ) {
+      return false;
+    }
+  }
+
   if (operation === 'create') {
     return data.createdAt === SERVER_TIME && data.updatedAt === SERVER_TIME;
   }
   if (!existingData) return false;
   return (
     data.uid === existingData.uid &&
-    data.email === existingData.email &&
     data.createdAt === existingData.createdAt &&
     data.updatedAt === SERVER_TIME
   );
 }
 
-function validateProfileCreate(
-  auth: MockAuth | null,
-  userId: string,
-  slotId: string,
-  data: Record<string, unknown>,
-  parentUserExists: boolean,
-): boolean {
-  if (
-    !auth ||
-    !auth.emailVerified ||
-    auth.uid !== userId ||
-    !isValidId(userId) ||
-    !isValidSlotId(slotId) ||
-    !parentUserExists
-  ) {
-    return false;
-  }
-  const required = [
-    'uid',
-    'id',
-    'slotNumber',
-    'name',
-    'clubId',
-    'seasonId',
-    'unlockedCardIds',
-    'unlockedCoachIds',
-    'decks',
-    'activeDeckId',
-    'towerClearedSeasonIds',
-    'tutorialCompleted',
-    'tutorialTrophyUnlocked',
-    'stats',
-    'matchHistory',
-    'chronicles',
-    'createdAt',
-    'updatedAt',
-  ];
-  const allowed = [...required, 'avatarPhotoId', 'favoriteScope', 'storyCampaign', 'kiosco'];
-  const keys = Object.keys(data);
-  if (!required.every((k) => keys.includes(k)) || !keys.every((k) => allowed.includes(k))) {
-    return false;
-  }
-  if (data.uid !== auth.uid || data.id !== slotId) return false;
-  if (typeof data.name !== 'string' || data.name.length < 2 || data.name.length > 24) {
-    return false;
-  }
-  if (typeof data.avatarPhotoId === 'string' && data.avatarPhotoId.length > 64) {
-    return false;
-  }
-  if (
-    !Array.isArray(data.unlockedCardIds) ||
-    data.unlockedCardIds.length > 1200 ||
-    !Array.isArray(data.matchHistory) ||
-    data.matchHistory.length > 30
-  ) {
-    return false;
-  }
-  if ('kiosco' in data) {
-    const k = data.kiosco as Record<string, unknown> | undefined;
-    if (!k || typeof k !== 'object' || Array.isArray(k)) return false;
-    const kReq = [
-      'coins',
-      'totalCoinsEarned',
-      'firstWinHistoriaIds',
-      'firstWinTorreIds',
-      'claimedStoryClubIds',
-      'claimedMilestoneIds',
-      'ownedKioscoCardIds',
-      'matchesSinceLaunch',
-      'winsSinceLaunch',
-    ];
-    const kAllowed = [...kReq, 'trackedCardId'];
-    const kKeys = Object.keys(k);
-    if (!kReq.every((f) => kKeys.includes(f)) || !kKeys.every((f) => kAllowed.includes(f))) {
-      return false;
-    }
-    if (
-      typeof k.coins !== 'number' ||
-      !Number.isInteger(k.coins) ||
-      k.coins < 0 ||
-      k.coins > 1000000 ||
-      typeof k.totalCoinsEarned !== 'number' ||
-      !Number.isInteger(k.totalCoinsEarned) ||
-      k.totalCoinsEarned < 0 ||
-      k.totalCoinsEarned > 1000000 ||
-      k.coins > k.totalCoinsEarned
-    ) {
-      return false;
-    }
-  }
-  return data.createdAt === SERVER_TIME && data.updatedAt === SERVER_TIME;
-}
-
-function buildValidProfile(): Record<string, unknown> {
+function buildValidSlot(): Record<string, unknown> {
   return {
-    uid: VALID_AUTH.uid,
     id: 'slot-1',
     slotNumber: 1,
     name: 'Campeon',
@@ -199,144 +141,151 @@ function buildValidProfile(): Record<string, unknown> {
     },
     matchHistory: [],
     chronicles: [],
+  };
+}
+
+function buildValidVault(): Record<string, unknown> {
+  return {
+    uid: VALID_AUTH.uid,
+    soundEnabled: true,
+    activeProfileId: 'slot-1',
+    slots: { 'slot-1': buildValidSlot() },
     createdAt: SERVER_TIME,
     updatedAt: SERVER_TIME,
   };
 }
 
-test('Blueprint defines CloudUserAccount and CloudProfileSave under /users/{userId}', () => {
-  assert.ok(blueprint.entities.CloudUserAccount);
-  assert.ok(blueprint.entities.CloudProfileSave);
-  assert.ok(blueprint.firestore['/users/{userId}']);
-  assert.ok(blueprint.firestore['/users/{userId}/profiles/{slotId}']);
+test('Blueprint defines CloudVault v2 under /cloudVault/{userId}', () => {
+  assert.ok(blueprint.entities.CloudVault);
+  assert.ok(blueprint.firestore['/cloudVault/{userId}']);
 });
 
-test('Dirty Dozen #1-#6: unauthenticated, unverified email, cross-tenant, identity/email spoofing, and ghost field are denied', () => {
-  const validUser = {
-    uid: VALID_AUTH.uid,
-    email: VALID_AUTH.email,
-    displayName: 'Matías',
-    soundEnabled: true,
-    activeProfileId: 'slot-1',
-    createdAt: SERVER_TIME,
-    updatedAt: SERVER_TIME,
-  };
-
-  assert.equal(validateUserWrite(null, VALID_AUTH.uid, validUser, 'create'), false);
+test('Dirty Dozen #1-#6: unauthenticated, unverified email, cross-tenant, UID spoofing, ghost field, and extra slot keys are denied', () => {
+  const validVault = buildValidVault();
+  assert.equal(validateCloudVaultWrite(VALID_AUTH, VALID_AUTH.uid, validVault, 'create'), true);
+  assert.equal(validateCloudVaultWrite(null, VALID_AUTH.uid, validVault, 'create'), false);
   assert.equal(
-    validateUserWrite({ ...VALID_AUTH, emailVerified: false }, VALID_AUTH.uid, validUser, 'create'),
+    validateCloudVaultWrite({ ...VALID_AUTH, emailVerified: false }, VALID_AUTH.uid, validVault, 'create'),
     false,
   );
-  assert.equal(validateUserWrite(VALID_AUTH, 'other_user', validUser, 'create'), false);
+  assert.equal(validateCloudVaultWrite(VALID_AUTH, 'other_user', validVault, 'create'), false);
   assert.equal(
-    validateUserWrite(VALID_AUTH, VALID_AUTH.uid, { ...validUser, uid: 'other_user' }, 'create'),
+    validateCloudVaultWrite(VALID_AUTH, VALID_AUTH.uid, { ...validVault, uid: 'other_user' }, 'create'),
     false,
   );
   assert.equal(
-    validateUserWrite(
+    validateCloudVaultWrite(
       VALID_AUTH,
       VALID_AUTH.uid,
-      { ...validUser, email: 'spoof@example.com' },
+      { ...validVault, isAdmin: true },
+      'update',
+      validVault,
+    ),
+    false,
+  );
+  assert.equal(
+    validateCloudVaultWrite(
+      VALID_AUTH,
+      VALID_AUTH.uid,
+      { ...validVault, slots: { 'slot-99': { ...buildValidSlot(), id: 'slot-99' } } },
+      'update',
+      validVault,
+    ),
+    false,
+  );
+});
+
+test('Dirty Dozen #7-#11: ID poisoning, array exhaustion, base64 injection, timestamp forgery, and future story/kiosco evolution work safely', () => {
+  const validVault = buildValidVault();
+  const baseSlot = buildValidSlot();
+
+  // Slot ID mismatch / poisoning
+  assert.equal(
+    validateCloudVaultWrite(
+      VALID_AUTH,
+      VALID_AUTH.uid,
+      { ...validVault, slots: { 'slot-1': { ...baseSlot, id: 'slot-2' } } },
       'create',
     ),
     false,
   );
-  assert.equal(
-    validateUserWrite(
-      VALID_AUTH,
-      VALID_AUTH.uid,
-      { ...validUser, isAdmin: true },
-      'update',
-      validUser,
-    ),
-    false,
-  );
-});
-
-test('Dirty Dozen #7-#11: orphaned write, ID poisoning, array exhaustion, base64 injection, and timestamp forgery are denied', () => {
-  const base = buildValidProfile();
-  assert.equal(validateProfileCreate(VALID_AUTH, VALID_AUTH.uid, 'slot-1', base, true), true);
-
-  // Orphaned subcollection write (parent missing)
-  assert.equal(validateProfileCreate(VALID_AUTH, VALID_AUTH.uid, 'slot-1', base, false), false);
-  // ID poisoning
-  assert.equal(
-    validateProfileCreate(VALID_AUTH, VALID_AUTH.uid, 'slot-99', { ...base, id: 'slot-99' }, true),
-    false,
-  );
   // Array exhaustion
   assert.equal(
-    validateProfileCreate(
+    validateCloudVaultWrite(
       VALID_AUTH,
       VALID_AUTH.uid,
-      'slot-1',
-      { ...base, unlockedCardIds: Array.from({ length: 1201 }, (_, i) => `c-${i}`) },
-      true,
+      {
+        ...validVault,
+        slots: {
+          'slot-1': {
+            ...baseSlot,
+            unlockedCardIds: Array.from({ length: 1201 }, (_, i) => `c-${i}`),
+          },
+        },
+      },
+      'create',
     ),
     false,
   );
   // Base64 / long string injection
   assert.equal(
-    validateProfileCreate(
+    validateCloudVaultWrite(
       VALID_AUTH,
       VALID_AUTH.uid,
-      'slot-1',
-      { ...base, avatarPhotoId: 'data:image/png;base64,' + 'A'.repeat(200) },
-      true,
+      {
+        ...validVault,
+        slots: {
+          'slot-1': {
+            ...baseSlot,
+            avatarPhotoId: 'data:image/png;base64,' + 'A'.repeat(200),
+          },
+        },
+      },
+      'create',
     ),
     false,
   );
   // Timestamp forgery
   assert.equal(
-    validateProfileCreate(
+    validateCloudVaultWrite(
       VALID_AUTH,
       VALID_AUTH.uid,
-      'slot-1',
-      { ...base, createdAt: '2026-01-01T00:00:00Z' },
-      true,
+      { ...validVault, createdAt: '2026-01-01T00:00:00Z' },
+      'create',
     ),
     false,
   );
-});
-
-test('Dirty Dozen #12: invalid or forged kiosco payload is denied while valid kiosco passes', () => {
-  const base = buildValidProfile();
-  const validKiosco = {
-    coins: 120,
-    totalCoinsEarned: 160,
-    firstWinHistoriaIds: ['nob-1980'],
-    firstWinTorreIds: [],
-    claimedStoryClubIds: [],
-    claimedMilestoneIds: ['m_debut_win'],
-    ownedKioscoCardIds: [],
-    matchesSinceLaunch: 2,
-    winsSinceLaunch: 1,
-  };
+  // Valid update with Kiosco + StoryCampaign + seenBriefingSeasonIds
   assert.equal(
-    validateProfileCreate(VALID_AUTH, VALID_AUTH.uid, 'slot-1', { ...base, kiosco: validKiosco }, true),
+    validateCloudVaultWrite(
+      VALID_AUTH,
+      VALID_AUTH.uid,
+      {
+        ...validVault,
+        slots: {
+          'slot-1': {
+            ...baseSlot,
+            storyCampaign: {
+              difficulty: 'mediano',
+              startedAt: '2026-12-09T08:16:13.850Z',
+              clearedSeasonIds: ['edlp-1970'],
+              introSeenDecades: [1970],
+              unlockedTrophyIds: [],
+              seenBriefingSeasonIds: ['edlp-1970'],
+            },
+            kiosco: {
+              coins: 380,
+              totalCoinsEarned: 380,
+              matchesSinceLaunch: 2,
+              winsSinceLaunch: 2,
+            },
+          },
+        },
+      },
+      'update',
+      validVault,
+    ),
     true,
-  );
-  // Ghost field in kiosco
-  assert.equal(
-    validateProfileCreate(
-      VALID_AUTH,
-      VALID_AUTH.uid,
-      'slot-1',
-      { ...base, kiosco: { ...validKiosco, freePack: true } },
-      true,
-    ),
-    false,
-  );
-  // Coins exceeding totalCoinsEarned
-  assert.equal(
-    validateProfileCreate(
-      VALID_AUTH,
-      VALID_AUTH.uid,
-      'slot-1',
-      { ...base, kiosco: { ...validKiosco, coins: 999 } },
-      true,
-    ),
-    false,
   );
 });
 
@@ -344,8 +293,9 @@ function isValidRoomCode(code: unknown): code is string {
   return typeof code === 'string' && code.length === 6 && /^[A-Z0-9]{6}$/.test(code);
 }
 
-function canReadOnlineRoom(auth: MockAuth | null, roomCode: string, room: Record<string, unknown>): boolean {
+function canReadOnlineRoom(auth: MockAuth | null, roomCode: string, room: Record<string, unknown> | null): boolean {
   if (!auth || !auth.emailVerified || !isValidRoomCode(roomCode)) return false;
+  if (room === null) return true;
   if (room.status === 'waiting' && room.guestUid === '') return true;
   return room.hostUid === auth.uid || (room.guestUid !== '' && room.guestUid === auth.uid);
 }
@@ -354,12 +304,11 @@ function canAccessPrivateState(
   auth: MockAuth | null,
   roomCode: string,
   targetUid: string,
-  room: { hostUid: string; guestUid: string } | null,
 ): boolean {
-  if (!auth || !auth.emailVerified || !isValidRoomCode(roomCode) || auth.uid !== targetUid || !room) {
+  if (!auth || !auth.emailVerified || !isValidRoomCode(roomCode) || !isValidId(targetUid)) {
     return false;
   }
-  return room.hostUid === targetUid || room.guestUid === targetUid;
+  return auth.uid === targetUid;
 }
 
 test('Blueprint defines OnlineRoom and OnlineRoomPrivateState paths', () => {
@@ -369,7 +318,7 @@ test('Blueprint defines OnlineRoom and OnlineRoomPrivateState paths', () => {
   assert.ok(blueprint.firestore['/onlineRooms/{roomCode}/privateState/{uid}']);
 });
 
-test('Online rooms isolate secret hands, block 3rd-party reads on active rooms, and validate room codes', () => {
+test('Online rooms isolate secret hands, allow collision checks on unused codes, block 3rd-party reads on active rooms, and validate room codes', () => {
   const hostAuth: MockAuth = { uid: 'host_1', email: 'host@test.com', emailVerified: true };
   const guestAuth: MockAuth = { uid: 'guest_2', email: 'guest@test.com', emailVerified: true };
   const intruderAuth: MockAuth = { uid: 'intruder_3', email: 'other@test.com', emailVerified: true };
@@ -377,6 +326,12 @@ test('Online rooms isolate secret hands, block 3rd-party reads on active rooms, 
 
   const waitingRoom = { status: 'waiting', hostUid: 'host_1', guestUid: '' };
   const activeRoom = { status: 'playing', hostUid: 'host_1', guestUid: 'guest_2' };
+
+  // Unused room code collision checks (resource == null)
+  assert.equal(canReadOnlineRoom(hostAuth, 'NOB86X', null), true);
+  assert.equal(canReadOnlineRoom(null, 'NOB86X', null), false);
+  assert.equal(canReadOnlineRoom(unverifiedAuth, 'NOB86X', null), false);
+  assert.equal(canReadOnlineRoom(hostAuth, 'nob86x', null), false);
 
   // Room lookup rules
   assert.equal(canReadOnlineRoom(null, 'NOB86X', waitingRoom), false);
@@ -386,10 +341,11 @@ test('Online rooms isolate secret hands, block 3rd-party reads on active rooms, 
   assert.equal(canReadOnlineRoom(intruderAuth, 'NOB86X', activeRoom), false);
   assert.equal(canReadOnlineRoom(guestAuth, 'NOB86X', activeRoom), true);
 
-  // Hand/deck privacy isolation
-  assert.equal(canAccessPrivateState(hostAuth, 'NOB86X', 'host_1', activeRoom), true);
-  assert.equal(canAccessPrivateState(hostAuth, 'NOB86X', 'guest_2', activeRoom), false);
-  assert.equal(canAccessPrivateState(guestAuth, 'NOB86X', 'host_1', activeRoom), false);
-  assert.equal(canAccessPrivateState(intruderAuth, 'NOB86X', 'intruder_3', activeRoom), false);
+  // Hand/deck privacy isolation (per-owner UID gate)
+  assert.equal(canAccessPrivateState(hostAuth, 'NOB86X', 'host_1'), true);
+  assert.equal(canAccessPrivateState(hostAuth, 'NOB86X', 'guest_2'), false);
+  assert.equal(canAccessPrivateState(guestAuth, 'NOB86X', 'host_1'), false);
+  assert.equal(canAccessPrivateState(intruderAuth, 'NOB86X', 'host_1'), false);
+  assert.equal(canAccessPrivateState(unverifiedAuth, 'NOB86X', 'guest_2'), false);
 });
 

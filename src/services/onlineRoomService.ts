@@ -1,5 +1,6 @@
 import {
   collection,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -8,9 +9,9 @@ import {
   query,
   runTransaction,
   serverTimestamp,
+  setDoc,
   updateDoc,
   where,
-  writeBatch,
 } from 'firebase/firestore';
 import {
   advanceOnlineTurn,
@@ -29,11 +30,13 @@ import {
   isEligibleOnlineTurnTimeout,
   isValidRoomCode,
   normalizeRoomCode,
+  ONLINE_MAX_TURNS,
   OnlineDeckOption,
   OnlinePublicParticipant,
   OnlineRoomEvent,
   OnlineRoomPrivateState,
   OnlineRoomPublicDoc,
+  truncateUtf8,
 } from '../engine/onlineRoomEngine';
 import {
   db,
@@ -47,6 +50,10 @@ function stripUndefinedDeep<T>(value: T): T {
     return value.map((item) => stripUndefinedDeep(item)) as unknown as T;
   }
   if (value !== null && typeof value === 'object') {
+    const proto = Object.getPrototypeOf(value);
+    if (proto !== Object.prototype && proto !== null) {
+      return value;
+    }
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
       if (v !== undefined) {
@@ -56,6 +63,13 @@ function stripUndefinedDeep<T>(value: T): T {
     return out as T;
   }
   return value;
+}
+
+function sanitizeIdField(raw: string, maxLen: number, fallback: string): string {
+  const cleaned = String(raw ?? '')
+    .replace(/[^a-zA-Z0-9_-]/g, '')
+    .slice(0, maxLen);
+  return cleaned.length > 0 ? cleaned : fallback;
 }
 
 function sanitizeMatchUnit(u: MatchUnit): MatchUnit {
@@ -85,11 +99,11 @@ function sanitizeMatchUnit(u: MatchUnit): MatchUnit {
 function sanitizePublicParticipant(p: OnlinePublicParticipant): OnlinePublicParticipant {
   return {
     uid: p.uid,
-    name: p.name.slice(0, 24),
-    clubId: p.clubId.slice(0, 32),
-    seasonId: p.seasonId.slice(0, 48),
-    coachId: p.coachId.slice(0, 64),
-    deckName: p.deckName.slice(0, 32),
+    name: truncateUtf8(String(p.name ?? '').trim(), 24, 'Jugador'),
+    clubId: sanitizeIdField(p.clubId, 32, 'nob'),
+    seasonId: sanitizeIdField(p.seasonId, 48, 'nob-1990'),
+    coachId: sanitizeIdField(p.coachId, 64, 'coach-nob-1990'),
+    deckName: truncateUtf8(String(p.deckName ?? '').trim(), 32, 'Plantel Titular'),
     golPoints: Math.max(0, Math.min(30, Math.floor(p.golPoints))),
     maxGolPoints: 30,
     armor: Math.max(0, Math.min(50, Math.floor(p.armor))),
@@ -106,10 +120,10 @@ function sanitizePublicParticipant(p: OnlinePublicParticipant): OnlinePublicPart
 
 function sanitizeCombatLog(entries: CombatLogEntry[]): CombatLogEntry[] {
   return entries.slice(0, 40).map((e) => ({
-    id: String(e.id).slice(0, 64),
+    id: truncateUtf8(String(e.id || 'log'), 64, 'log'),
     turn: Math.max(1, Math.floor(e.turn)),
     side: e.side,
-    message: String(e.message).slice(0, 240),
+    message: truncateUtf8(String(e.message ?? ''), 240, ''),
   }));
 }
 
@@ -119,25 +133,25 @@ function sanitizeEvent(ev: OnlineRoomEvent | null): OnlineRoomEvent | null {
     seq: Math.max(0, Math.floor(ev.seq)),
     bySide: ev.bySide,
     kind: ev.kind,
-    templateId: (ev.templateId ?? '').slice(0, 64),
-    attackerId: (ev.attackerId ?? '').slice(0, 64),
-    targetId: (ev.targetId ?? '').slice(0, 64),
+    templateId: truncateUtf8(ev.templateId ?? '', 64, ''),
+    attackerId: truncateUtf8(ev.attackerId ?? '', 64, ''),
+    targetId: truncateUtf8(ev.targetId ?? '', 64, ''),
     damage: Math.max(0, Math.min(99, Math.floor(ev.damage ?? 0))),
-    summary: (ev.summary ?? '').slice(0, 160),
+    summary: truncateUtf8(ev.summary ?? '', 160, ''),
   };
 }
 
-function sanitizeRoomForWrite(room: OnlineRoomPublicDoc): Record<string, unknown> {
+export function sanitizeRoomForWrite(room: OnlineRoomPublicDoc): Record<string, unknown> {
   return stripUndefinedDeep({
     code: room.code,
-    matchId: room.matchId.slice(0, 64),
+    matchId: truncateUtf8(room.matchId, 64, `online-${room.code}`),
     status: room.status,
-    seq: Math.max(0, Math.floor(room.seq)),
+    seq: Math.max(0, Math.min(100000, Math.floor(room.seq))),
     hostUid: room.hostUid,
     guestUid: room.guestUid,
-    stadiumClubId: room.stadiumClubId.slice(0, 32),
-    turnNumber: Math.max(1, Math.min(30, Math.floor(room.turnNumber))),
-    maxTurns: 30,
+    stadiumClubId: sanitizeIdField(room.stadiumClubId, 32, 'nob'),
+    turnNumber: Math.max(1, Math.min(ONLINE_MAX_TURNS, Math.floor(room.turnNumber))),
+    maxTurns: ONLINE_MAX_TURNS,
     activeSide: room.activeSide,
     pendingTurnDraw: Boolean(room.pendingTurnDraw),
     turnDeadlineMs: Math.max(0, Math.floor(room.turnDeadlineMs)),
@@ -150,37 +164,54 @@ function sanitizeRoomForWrite(room: OnlineRoomPublicDoc): Record<string, unknown
     hostLastSeenMs: Math.max(0, Math.floor(room.hostLastSeenMs)),
     guestLastSeenMs: Math.max(0, Math.floor(room.guestLastSeenMs)),
     winner: room.winner,
-    endReason: (room.endReason ?? '').slice(0, 240),
-    cardsPlayedCount: Math.max(0, Math.floor(room.cardsPlayedCount)),
-    aiCardsPlayedCount: Math.max(0, Math.floor(room.aiCardsPlayedCount)),
-    damageDealtToRival: Math.max(0, Math.floor(room.damageDealtToRival)),
-    damageDealtToPlayer: Math.max(0, Math.floor(room.damageDealtToPlayer)),
+    endReason: truncateUtf8(room.endReason ?? '', 240, ''),
+    cardsPlayedCount: Math.max(0, Math.min(200, Math.floor(room.cardsPlayedCount))),
+    aiCardsPlayedCount: Math.max(0, Math.min(200, Math.floor(room.aiCardsPlayedCount))),
+    damageDealtToRival: Math.max(0, Math.min(200, Math.floor(room.damageDealtToRival))),
+    damageDealtToPlayer: Math.max(0, Math.min(200, Math.floor(room.damageDealtToPlayer))),
     playerGoalsByTemplate: room.playerGoalsByTemplate ?? {},
-    lastGoalScorer: room.lastGoalScorer ?? null,
+    ...(room.lastGoalScorer
+      ? {
+          lastGoalScorer: {
+            templateId: truncateUtf8(String(room.lastGoalScorer.templateId ?? ''), 64, ''),
+            name: truncateUtf8(String(room.lastGoalScorer.name ?? ''), 64, ''),
+            side: room.lastGoalScorer.side,
+            goals: Math.max(0, Math.min(50, Math.floor(room.lastGoalScorer.goals ?? 0))),
+          },
+        }
+      : {}),
     combatLog: sanitizeCombatLog(room.combatLog),
     hostParticipant: sanitizePublicParticipant(room.hostParticipant),
-    guestParticipant: room.guestParticipant
-      ? sanitizePublicParticipant(room.guestParticipant)
-      : null,
-    lastEvent: sanitizeEvent(room.lastEvent),
+    ...(room.guestParticipant
+      ? { guestParticipant: sanitizePublicParticipant(room.guestParticipant) }
+      : {}),
+    ...(room.lastEvent ? { lastEvent: sanitizeEvent(room.lastEvent) } : {}),
   });
 }
 
-function sanitizePrivateForWrite(priv: OnlineRoomPrivateState): Record<string, unknown> {
-  return stripUndefinedDeep({
-    uid: priv.uid,
-    roomCode: priv.roomCode,
-    matchId: priv.matchId.slice(0, 64),
-    side: priv.side,
-    deckIds: priv.deckIds.slice(0, 30),
-    deck: priv.deck.slice(0, 30),
-    hand: priv.hand.slice(0, 10),
+export function sanitizePrivateForWrite(priv: OnlineRoomPrivateState): Record<string, unknown> {
+  return {
+    ...stripUndefinedDeep({
+      uid: priv.uid,
+      roomCode: priv.roomCode,
+      matchId: truncateUtf8(priv.matchId, 64, `online-${priv.roomCode}`),
+      side: priv.side,
+      deckIds: priv.deckIds.slice(0, 30),
+      deck: priv.deck.slice(0, 30),
+      hand: priv.hand.slice(0, 10),
+    }),
     updatedAt: serverTimestamp(),
-  });
+  };
 }
 
 function hydrateRoomDoc(raw: Record<string, unknown>): OnlineRoomPublicDoc {
-  return raw as unknown as OnlineRoomPublicDoc;
+  const docObj = raw as unknown as OnlineRoomPublicDoc;
+  return {
+    ...docObj,
+    guestParticipant: docObj.guestParticipant ?? null,
+    lastGoalScorer: docObj.lastGoalScorer ?? null,
+    lastEvent: docObj.lastEvent ?? null,
+  };
 }
 
 export async function createOnlineRoom(params: {
@@ -192,6 +223,7 @@ export async function createOnlineRoom(params: {
   catalog: CatalogData;
 }): Promise<{ code: string; room: OnlineRoomPublicDoc; privateState: OnlineRoomPrivateState }> {
   let chosenCode = '';
+  let lastReadError: unknown = null;
   for (let attempt = 0; attempt < 6; attempt += 1) {
     const candidate = generateRoomCode();
     const ref = doc(db, 'onlineRooms', candidate);
@@ -201,12 +233,25 @@ export async function createOnlineRoom(params: {
         chosenCode = candidate;
         break;
       }
-    } catch {
+    } catch (err) {
+      lastReadError = err;
       // If read returned permission-denied because an active full room already exists with that code, retry another code
       continue;
     }
   }
   if (!chosenCode) {
+    const errCode =
+      typeof lastReadError === 'object' && lastReadError !== null && 'code' in lastReadError
+        ? String((lastReadError as { code?: unknown }).code)
+        : '';
+    if (errCode === 'unavailable' || errCode === 'failed-precondition') {
+      throw new Error('Sin conexión con el servidor. Verificá tu internet e intentá de nuevo.');
+    }
+    if (errCode === 'unauthenticated' || errCode === 'permission-denied') {
+      throw new Error(
+        'No se pudo validar tu cuenta para generar un código de sala. Cerrá sesión, volvé a entrar con Google y probá de nuevo.',
+      );
+    }
     throw new Error('No se pudo generar un código de sala libre. Probá de nuevo.');
   }
 
@@ -221,25 +266,31 @@ export async function createOnlineRoom(params: {
   });
 
   const roomPath = `onlineRooms/${chosenCode}`;
+  const privPath = `onlineRooms/${chosenCode}/privateState/${params.hostUid}`;
   const roomRef = doc(db, 'onlineRooms', chosenCode);
   const privRef = doc(db, 'onlineRooms', chosenCode, 'privateState', params.hostUid);
+  const roomPayload = {
+    ...sanitizeRoomForWrite(draft.room),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+  const privPayload = sanitizePrivateForWrite(draft.hostPrivateState);
 
   try {
-    const batch = writeBatch(db);
-    batch.set(roomRef, {
-      ...sanitizeRoomForWrite(draft.room),
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    batch.set(privRef, sanitizePrivateForWrite(draft.hostPrivateState));
-    await batch.commit();
+    await setDoc(roomRef, roomPayload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, roomPath);
+  }
+
+  try {
+    await setDoc(privRef, privPayload);
     return {
       code: chosenCode,
       room: draft.room,
       privateState: draft.hostPrivateState,
     };
   } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, roomPath);
+    handleFirestoreError(error, OperationType.CREATE, privPath);
   }
 }
 
@@ -350,10 +401,12 @@ export async function updateOnlineLobbyDeck(params: {
         });
       }
       tx.update(privRef, {
-        matchId: res.privateState.matchId,
-        deckIds: res.privateState.deckIds,
-        deck: res.privateState.deck,
-        hand: res.privateState.hand,
+        ...stripUndefinedDeep({
+          matchId: truncateUtf8(res.privateState.matchId, 64, `online-${params.code}`),
+          deckIds: res.privateState.deckIds.slice(0, 30),
+          deck: res.privateState.deck.slice(0, 30),
+          hand: res.privateState.hand.slice(0, 10),
+        }),
         updatedAt: serverTimestamp(),
       });
     });
@@ -459,7 +512,7 @@ export async function submitOnlineMulligan(params: {
           turnDeadlineMs: clean.turnDeadlineMs,
           pendingTurnDraw: clean.pendingTurnDraw,
           combatLog: clean.combatLog,
-          lastEvent: clean.lastEvent,
+          ...(clean.lastEvent ? { lastEvent: clean.lastEvent } : {}),
           seq: clean.seq,
           updatedAt: serverTimestamp(),
         });
@@ -472,17 +525,19 @@ export async function submitOnlineMulligan(params: {
           turnDeadlineMs: clean.turnDeadlineMs,
           pendingTurnDraw: clean.pendingTurnDraw,
           combatLog: clean.combatLog,
-          lastEvent: clean.lastEvent,
+          ...(clean.lastEvent ? { lastEvent: clean.lastEvent } : {}),
           seq: clean.seq,
           updatedAt: serverTimestamp(),
         });
       }
 
       tx.update(privRef, {
-        matchId: res.privateState.matchId,
-        deckIds: res.privateState.deckIds,
-        deck: res.privateState.deck,
-        hand: res.privateState.hand,
+        ...stripUndefinedDeep({
+          matchId: truncateUtf8(res.privateState.matchId, 64, `online-${params.code}`),
+          deckIds: res.privateState.deckIds.slice(0, 30),
+          deck: res.privateState.deck.slice(0, 30),
+          hand: res.privateState.hand.slice(0, 10),
+        }),
         updatedAt: serverTimestamp(),
       });
     });
@@ -533,10 +588,12 @@ export async function claimOnlineTurnStartDraw(code: string, uid: string): Promi
         });
       }
       tx.update(privRef, {
-        matchId: res.privateState.matchId,
-        deckIds: res.privateState.deckIds,
-        deck: res.privateState.deck,
-        hand: res.privateState.hand,
+        ...stripUndefinedDeep({
+          matchId: truncateUtf8(res.privateState.matchId, 64, `online-${code}`),
+          deckIds: res.privateState.deckIds.slice(0, 30),
+          deck: res.privateState.deck.slice(0, 30),
+          hand: res.privateState.hand.slice(0, 10),
+        }),
         updatedAt: serverTimestamp(),
       });
     });
@@ -595,22 +652,24 @@ export async function commitOnlineMatchAction(params: {
         damageDealtToRival: clean.damageDealtToRival,
         damageDealtToPlayer: clean.damageDealtToPlayer,
         playerGoalsByTemplate: clean.playerGoalsByTemplate,
-        lastGoalScorer: clean.lastGoalScorer,
+        ...(clean.lastGoalScorer ? { lastGoalScorer: clean.lastGoalScorer } : {}),
         combatLog: clean.combatLog,
         hostParticipant: clean.hostParticipant,
-        guestParticipant: clean.guestParticipant,
+        ...(clean.guestParticipant ? { guestParticipant: clean.guestParticipant } : {}),
         hostLastSeenMs: clean.hostLastSeenMs,
         guestLastSeenMs: clean.guestLastSeenMs,
-        lastEvent: clean.lastEvent,
+        ...(clean.lastEvent ? { lastEvent: clean.lastEvent } : {}),
         seq: clean.seq,
         updatedAt: serverTimestamp(),
       });
 
       tx.update(privRef, {
-        matchId: updated.privateState.matchId,
-        deckIds: updated.privateState.deckIds,
-        deck: updated.privateState.deck,
-        hand: updated.privateState.hand,
+        ...stripUndefinedDeep({
+          matchId: truncateUtf8(updated.privateState.matchId, 64, `online-${params.code}`),
+          deckIds: updated.privateState.deckIds.slice(0, 30),
+          deck: updated.privateState.deck.slice(0, 30),
+          hand: updated.privateState.hand.slice(0, 10),
+        }),
         updatedAt: serverTimestamp(),
       });
       return true;
@@ -654,10 +713,10 @@ export async function submitOnlineEndTurn(params: {
         endReason: clean.endReason,
         combatLog: clean.combatLog,
         hostParticipant: clean.hostParticipant,
-        guestParticipant: clean.guestParticipant,
+        ...(clean.guestParticipant ? { guestParticipant: clean.guestParticipant } : {}),
         hostLastSeenMs: clean.hostLastSeenMs,
         guestLastSeenMs: clean.guestLastSeenMs,
-        lastEvent: clean.lastEvent,
+        ...(clean.lastEvent ? { lastEvent: clean.lastEvent } : {}),
         seq: clean.seq,
         updatedAt: serverTimestamp(),
       });
@@ -690,10 +749,10 @@ export async function claimOnlineTurnTimeout(code: string, uid: string): Promise
         endReason: clean.endReason,
         combatLog: clean.combatLog,
         hostParticipant: clean.hostParticipant,
-        guestParticipant: clean.guestParticipant,
+        ...(clean.guestParticipant ? { guestParticipant: clean.guestParticipant } : {}),
         hostLastSeenMs: clean.hostLastSeenMs,
         guestLastSeenMs: clean.guestLastSeenMs,
-        lastEvent: clean.lastEvent,
+        ...(clean.lastEvent ? { lastEvent: clean.lastEvent } : {}),
         seq: clean.seq,
         updatedAt: serverTimestamp(),
       });
@@ -737,10 +796,10 @@ export async function forfeitOnlineRoom(code: string, uid: string): Promise<void
         endReason: clean.endReason,
         combatLog: clean.combatLog,
         hostParticipant: clean.hostParticipant,
-        guestParticipant: clean.guestParticipant,
+        ...(clean.guestParticipant ? { guestParticipant: clean.guestParticipant } : {}),
         hostLastSeenMs: clean.hostLastSeenMs,
         guestLastSeenMs: clean.guestLastSeenMs,
-        lastEvent: clean.lastEvent,
+        ...(clean.lastEvent ? { lastEvent: clean.lastEvent } : {}),
         seq: clean.seq,
         updatedAt: serverTimestamp(),
       });
@@ -782,10 +841,10 @@ export async function claimOnlineAbandonmentVictory(code: string, uid: string): 
         endReason: clean.endReason,
         combatLog: clean.combatLog,
         hostParticipant: clean.hostParticipant,
-        guestParticipant: clean.guestParticipant,
+        ...(clean.guestParticipant ? { guestParticipant: clean.guestParticipant } : {}),
         hostLastSeenMs: clean.hostLastSeenMs,
         guestLastSeenMs: clean.guestLastSeenMs,
-        lastEvent: clean.lastEvent,
+        ...(clean.lastEvent ? { lastEvent: clean.lastEvent } : {}),
         seq: clean.seq,
         updatedAt: serverTimestamp(),
       });
@@ -853,6 +912,8 @@ export async function triggerOnlineRematchReset(code: string): Promise<void> {
       const clean = sanitizeRoomForWrite(reset);
       tx.update(roomRef, {
         ...clean,
+        ...(clean.lastGoalScorer ? {} : { lastGoalScorer: deleteField() }),
+        ...(clean.lastEvent ? {} : { lastEvent: deleteField() }),
         updatedAt: serverTimestamp(),
       });
     });
@@ -879,10 +940,12 @@ export async function dealOnlineRematchPrivateCards(params: {
         side: priv.side,
       });
       tx.update(privRef, {
-        matchId: params.targetMatchId,
-        deckIds: priv.deckIds,
-        deck: dealt.deck,
-        hand: dealt.hand,
+        ...stripUndefinedDeep({
+          matchId: truncateUtf8(params.targetMatchId, 64, `online-${params.code}`),
+          deckIds: priv.deckIds.slice(0, 30),
+          deck: dealt.deck.slice(0, 30),
+          hand: dealt.hand.slice(0, 10),
+        }),
         updatedAt: serverTimestamp(),
       });
     });

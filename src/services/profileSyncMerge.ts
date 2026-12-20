@@ -8,11 +8,13 @@ import {
 } from '../types/game';
 import { normalizeKioscoProgress } from '../engine/kioscoEngine';
 
+const utf8Encoder = new TextEncoder();
+
 function uniqueStrings(list: string[], maxLen: number): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
   for (const item of list) {
-    if (typeof item !== 'string' || !item || item.length > 64) continue;
+    if (typeof item !== 'string' || !item || utf8Encoder.encode(item).length > 64) continue;
     if (!seen.has(item)) {
       seen.add(item);
       out.push(item);
@@ -35,10 +37,16 @@ function uniqueNumbers(list: number[], maxLen: number): number[] {
   return out;
 }
 
-function clampStr(val: unknown, fallback: string, maxLen: number): string {
+function clampStr(val: unknown, fallback: string, maxBytes: number): string {
   const s = typeof val === 'string' ? val.trim() : '';
-  const base = s || fallback;
-  return base.slice(0, maxLen);
+  let base = s || fallback;
+  if (utf8Encoder.encode(base).length <= maxBytes) {
+    return base;
+  }
+  while (base.length > 0 && utf8Encoder.encode(base).length > maxBytes) {
+    base = base.slice(0, -1);
+  }
+  return base || fallback.slice(0, maxBytes);
 }
 
 function sanitizeId(val: unknown, fallback: string, maxLen: number): string {
@@ -54,18 +62,21 @@ function sanitizeNonNegInt(val: unknown): number {
 
 function sanitizeDecks(decks: CustomDeck[] | undefined): CustomDeck[] {
   if (!Array.isArray(decks)) return [];
-  return decks.slice(0, 15).map((d, idx) => ({
-    id: sanitizeId(d.id, `deck-${idx + 1}`, 64),
-    name: clampStr(d.name, `Plantel ${idx + 1}`, 40),
-    coachId: sanitizeId(d.coachId, 'coach-nob-1990', 64),
-    cardTemplateIds: Array.isArray(d.cardTemplateIds)
-      ? d.cardTemplateIds
-          .filter((id): id is string => typeof id === 'string' && id.length <= 64)
-          .slice(0, 30)
-      : [],
-    createdAt: clampStr(d.createdAt, new Date().toISOString(), 40),
-    updatedAt: clampStr(d.updatedAt, new Date().toISOString(), 40),
-  }));
+  return decks
+    .filter((d): d is CustomDeck => Boolean(d) && typeof d === 'object' && !Array.isArray(d))
+    .slice(0, 15)
+    .map((d, idx) => ({
+      id: sanitizeId(d.id, `deck-${idx + 1}`, 64),
+      name: clampStr(d.name, `Plantel ${idx + 1}`, 40),
+      coachId: sanitizeId(d.coachId, 'coach-nob-1990', 64),
+      cardTemplateIds: Array.isArray(d.cardTemplateIds)
+        ? d.cardTemplateIds
+            .filter((id): id is string => typeof id === 'string' && id.length <= 64)
+            .slice(0, 30)
+        : [],
+      createdAt: clampStr(d.createdAt, new Date().toISOString(), 40),
+      updatedAt: clampStr(d.updatedAt, new Date().toISOString(), 40),
+    }));
 }
 
 function sanitizeStoryCampaign(
@@ -109,8 +120,12 @@ function sanitizeKioscoProgress(raw?: KioscoProgress): KioscoProgress {
     matchesSinceLaunch: Math.min(100000, sanitizeNonNegInt(norm.matchesSinceLaunch)),
     winsSinceLaunch: Math.min(100000, sanitizeNonNegInt(norm.winsSinceLaunch)),
   };
-  if (typeof norm.trackedCardId === 'string' && norm.trackedCardId.trim().length > 0) {
-    sanitized.trackedCardId = norm.trackedCardId.trim().slice(0, 64);
+  if (
+    typeof norm.trackedCardId === 'string' &&
+    norm.trackedCardId.trim().length > 0 &&
+    utf8Encoder.encode(norm.trackedCardId.trim()).length <= 64
+  ) {
+    sanitized.trackedCardId = norm.trackedCardId.trim();
   }
   return sanitized;
 }
@@ -145,6 +160,28 @@ export interface CloudProfileDocumentPayload {
   chronicles: MatchChronicle[];
 }
 
+export interface CloudVaultSlotPayload
+  extends Omit<CloudProfileDocumentPayload, 'uid'> {
+  createdAt: string;
+  updatedAt: string;
+}
+
+function stripUndefinedDeep<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((item) => stripUndefinedDeep(item)) as unknown as T;
+  }
+  if (value !== null && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (v !== undefined) {
+        out[k] = stripUndefinedDeep(v);
+      }
+    }
+    return out as T;
+  }
+  return value;
+}
+
 export function buildCloudProfileUpdateFields(
   profile: Profile,
 ): Omit<CloudProfileDocumentPayload, 'uid' | 'id' | 'slotNumber'> {
@@ -152,7 +189,8 @@ export function buildCloudProfileUpdateFields(
   const normalizedName = safeName.length >= 2 ? safeName : `${safeName} FC`.slice(0, 24);
   const safeDecks = sanitizeDecks(profile.decks);
   const activeDeckId =
-    typeof profile.activeDeckId === 'string' && profile.activeDeckId.length <= 64
+    typeof profile.activeDeckId === 'string' &&
+    utf8Encoder.encode(profile.activeDeckId).length <= 64
       ? profile.activeDeckId
       : safeDecks[0]?.id ?? '';
 
@@ -177,17 +215,27 @@ export function buildCloudProfileUpdateFields(
       totalCardsPlayed: sanitizeNonNegInt(profile.stats?.totalCardsPlayed),
     },
     matchHistory: Array.isArray(profile.matchHistory)
-      ? profile.matchHistory.slice(0, 30)
+      ? profile.matchHistory
+          .filter(
+            (entry): entry is MatchHistoryEntry =>
+              Boolean(entry) && typeof entry === 'object' && !Array.isArray(entry),
+          )
+          .slice(0, 30)
       : [],
     chronicles: Array.isArray(profile.chronicles)
-      ? profile.chronicles.slice(0, 10)
+      ? profile.chronicles
+          .filter(
+            (entry): entry is MatchChronicle =>
+              Boolean(entry) && typeof entry === 'object' && !Array.isArray(entry),
+          )
+          .slice(0, 10)
       : [],
   };
 
   if (
     typeof profile.avatarPhotoId === 'string' &&
     profile.avatarPhotoId.length > 0 &&
-    profile.avatarPhotoId.length <= 64 &&
+    utf8Encoder.encode(profile.avatarPhotoId).length <= 64 &&
     !profile.avatarPhotoId.startsWith('data:')
   ) {
     payload.avatarPhotoId = profile.avatarPhotoId;
@@ -196,7 +244,7 @@ export function buildCloudProfileUpdateFields(
   if (
     typeof profile.favoriteScope === 'string' &&
     profile.favoriteScope.length > 0 &&
-    profile.favoriteScope.length <= 32
+    utf8Encoder.encode(profile.favoriteScope).length <= 32
   ) {
     payload.favoriteScope = profile.favoriteScope;
   }
@@ -206,7 +254,7 @@ export function buildCloudProfileUpdateFields(
     payload.storyCampaign = cleanedStory;
   }
 
-  return payload;
+  return stripUndefinedDeep(payload);
 }
 
 export function buildCloudProfileCreatePayload(
@@ -221,6 +269,19 @@ export function buildCloudProfileCreatePayload(
     slotNumber: slotNum,
     ...buildCloudProfileUpdateFields(profile),
   };
+}
+
+export function buildCloudVaultSlotPayload(profile: Profile): CloudVaultSlotPayload {
+  const slotNum: 1 | 2 | 3 =
+    profile.slotNumber === 2 ? 2 : profile.slotNumber === 3 ? 3 : 1;
+  const nowIso = new Date().toISOString();
+  return stripUndefinedDeep({
+    id: `slot-${slotNum}`,
+    slotNumber: slotNum,
+    ...buildCloudProfileUpdateFields(profile),
+    createdAt: clampStr(profile.createdAt, nowIso, 40),
+    updatedAt: clampStr(profile.updatedAt, nowIso, 40),
+  });
 }
 
 function mergeStoryCampaign(
@@ -444,4 +505,384 @@ export function mergeLocalAndCloudProfiles(
 
   mergedProfiles.sort((a, b) => a.slotNumber - b.slotNumber);
   return { mergedProfiles, profilesToUpload };
+}
+
+function byteLen(val: string): number {
+  return utf8Encoder.encode(val).length;
+}
+
+export function validateProfileUpdateFieldsLocally(
+  updateFields: Omit<CloudProfileDocumentPayload, 'uid' | 'id' | 'slotNumber'>,
+  existingData?: Record<string, unknown>,
+): string[] {
+  const failures: string[] = [];
+
+  if (
+    typeof updateFields.name !== 'string' ||
+    byteLen(updateFields.name) < 2 ||
+    byteLen(updateFields.name) > 24
+  ) {
+    failures.push('name');
+  }
+  if (!/^[a-zA-Z0-9_-]{1,32}$/.test(updateFields.clubId)) {
+    failures.push('clubId');
+  }
+  if (!/^[a-zA-Z0-9_-]{1,48}$/.test(updateFields.seasonId)) {
+    failures.push('seasonId');
+  }
+  if (
+    updateFields.avatarPhotoId !== undefined &&
+    (typeof updateFields.avatarPhotoId !== 'string' ||
+      byteLen(updateFields.avatarPhotoId) > 64)
+  ) {
+    failures.push('avatarPhotoId');
+  }
+  if (
+    updateFields.favoriteScope !== undefined &&
+    (typeof updateFields.favoriteScope !== 'string' ||
+      byteLen(updateFields.favoriteScope) > 32)
+  ) {
+    failures.push('favoriteScope');
+  }
+  if (
+    !Array.isArray(updateFields.unlockedCardIds) ||
+    updateFields.unlockedCardIds.length > 1200 ||
+    (updateFields.unlockedCardIds.length > 0 &&
+      (typeof updateFields.unlockedCardIds[0] !== 'string' ||
+        byteLen(updateFields.unlockedCardIds[0]) > 64))
+  ) {
+    failures.push('unlockedCardIds');
+  }
+  if (
+    !Array.isArray(updateFields.unlockedCoachIds) ||
+    updateFields.unlockedCoachIds.length > 120 ||
+    (updateFields.unlockedCoachIds.length > 0 &&
+      (typeof updateFields.unlockedCoachIds[0] !== 'string' ||
+        byteLen(updateFields.unlockedCoachIds[0]) > 64))
+  ) {
+    failures.push('unlockedCoachIds');
+  }
+  if (
+    !Array.isArray(updateFields.decks) ||
+    updateFields.decks.length > 15 ||
+    (updateFields.decks.length > 0 &&
+      (typeof updateFields.decks[0] !== 'object' || updateFields.decks[0] === null))
+  ) {
+    failures.push('decks');
+  }
+  if (
+    typeof updateFields.activeDeckId !== 'string' ||
+    byteLen(updateFields.activeDeckId) > 64
+  ) {
+    failures.push('activeDeckId');
+  }
+  if (updateFields.storyCampaign) {
+    const s = updateFields.storyCampaign;
+    if (
+      !['facil', 'mediano', 'dificil'].includes(s.difficulty) ||
+      typeof s.startedAt !== 'string' ||
+      byteLen(s.startedAt) > 40 ||
+      !Array.isArray(s.clearedSeasonIds) ||
+      s.clearedSeasonIds.length > 120 ||
+      !Array.isArray(s.introSeenDecades) ||
+      s.introSeenDecades.length > 10 ||
+      !Array.isArray(s.unlockedTrophyIds) ||
+      s.unlockedTrophyIds.length > 20 ||
+      (s.seenBriefingSeasonIds !== undefined &&
+        (!Array.isArray(s.seenBriefingSeasonIds) ||
+          s.seenBriefingSeasonIds.length > 120))
+    ) {
+      failures.push('storyCampaign');
+    }
+  }
+  if (updateFields.kiosco) {
+    const k = updateFields.kiosco;
+    if (
+      !Number.isInteger(k.coins) ||
+      k.coins < 0 ||
+      k.coins > 1000000 ||
+      !Number.isInteger(k.totalCoinsEarned) ||
+      k.totalCoinsEarned < 0 ||
+      k.totalCoinsEarned > 1000000 ||
+      k.coins > k.totalCoinsEarned ||
+      !Number.isInteger(k.matchesSinceLaunch) ||
+      !Number.isInteger(k.winsSinceLaunch)
+    ) {
+      failures.push('kiosco');
+    }
+  }
+  if (existingData) {
+    if (
+      typeof existingData.slotNumber !== 'number' ||
+      !Number.isInteger(existingData.slotNumber) ||
+      existingData.slotNumber < 1 ||
+      existingData.slotNumber > 3
+    ) {
+      failures.push('existing.slotNumber');
+    }
+    if (!existingData.createdAt) {
+      failures.push('existing.createdAt');
+    }
+  }
+
+  return failures;
+}
+
+function isTimestampLike(val: unknown): boolean {
+  if (!val || typeof val !== 'object') return false;
+  const v = val as { toDate?: unknown; seconds?: unknown };
+  return typeof v.toDate === 'function' || typeof v.seconds === 'number';
+}
+
+function isInt(val: unknown): val is number {
+  return typeof val === 'number' && Number.isInteger(val);
+}
+
+function isStringListValid(val: unknown, maxItems: number): boolean {
+  if (!Array.isArray(val) || val.length > maxItems) return false;
+  if (val.length === 0) return true;
+  return typeof val[0] === 'string' && byteLen(val[0]) <= 64;
+}
+
+export function validateExistingUserDocLocally(
+  data: Record<string, unknown> | undefined,
+  uid: string,
+  authEmail?: string | null,
+): string[] {
+  if (!data) return ['userDoc.missing'];
+  const failures: string[] = [];
+  const required = [
+    'uid',
+    'email',
+    'displayName',
+    'soundEnabled',
+    'activeProfileId',
+    'createdAt',
+    'updatedAt',
+  ];
+  const keys = Object.keys(data);
+  for (const req of required) {
+    if (!(req in data)) failures.push(`user.missing:${req}`);
+  }
+  for (const k of keys) {
+    if (!required.includes(k)) failures.push(`user.extra:${k}`);
+  }
+  if (data.uid !== uid || typeof data.uid !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(data.uid)) {
+    failures.push('user.uid');
+  }
+  if (
+    typeof data.email !== 'string' ||
+    byteLen(data.email) < 3 ||
+    byteLen(data.email) > 254 ||
+    (authEmail && data.email !== authEmail)
+  ) {
+    failures.push('user.email');
+  }
+  if (typeof data.displayName !== 'string' || byteLen(data.displayName) < 1 || byteLen(data.displayName) > 100) {
+    failures.push('user.displayName');
+  }
+  if (typeof data.soundEnabled !== 'boolean') failures.push('user.soundEnabled');
+  if (
+    typeof data.activeProfileId !== 'string' ||
+    byteLen(data.activeProfileId) > 32 ||
+    !/^(slot-[123])?$/.test(data.activeProfileId)
+  ) {
+    failures.push('user.activeProfileId');
+  }
+  if (!isTimestampLike(data.createdAt)) failures.push('user.createdAt');
+  if (!isTimestampLike(data.updatedAt)) failures.push('user.updatedAt');
+  return failures;
+}
+
+export function validateExistingProfileDocLocally(
+  data: Record<string, unknown> | undefined,
+  uid: string,
+  slotId: string,
+): string[] {
+  if (!data) return ['existing.missing'];
+  const failures: string[] = [];
+  const required = [
+    'uid',
+    'id',
+    'slotNumber',
+    'name',
+    'clubId',
+    'seasonId',
+    'unlockedCardIds',
+    'unlockedCoachIds',
+    'decks',
+    'activeDeckId',
+    'towerClearedSeasonIds',
+    'tutorialCompleted',
+    'tutorialTrophyUnlocked',
+    'stats',
+    'matchHistory',
+    'chronicles',
+    'createdAt',
+    'updatedAt',
+  ];
+  const allowed = [
+    ...required,
+    'avatarPhotoId',
+    'favoriteScope',
+    'storyCampaign',
+    'kiosco',
+    'menuTourCompleted',
+  ];
+  const keys = Object.keys(data);
+  for (const req of required) {
+    if (!(req in data)) failures.push(`missing:${req}`);
+  }
+  for (const k of keys) {
+    if (!allowed.includes(k)) failures.push(`extra:${k}`);
+  }
+  if (data.uid !== uid || typeof data.uid !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(data.uid)) {
+    failures.push('uid');
+  }
+  if (data.id !== slotId || typeof data.id !== 'string' || !/^slot-[123]$/.test(data.id)) {
+    failures.push('id');
+  }
+  if (!isInt(data.slotNumber) || data.slotNumber < 1 || data.slotNumber > 3) {
+    failures.push('slotNumber');
+  }
+  if (typeof data.name !== 'string' || byteLen(data.name) < 2 || byteLen(data.name) > 24) {
+    failures.push('name');
+  }
+  if (typeof data.clubId !== 'string' || !/^[a-zA-Z0-9_-]{1,32}$/.test(data.clubId)) {
+    failures.push('clubId');
+  }
+  if (typeof data.seasonId !== 'string' || !/^[a-zA-Z0-9_-]{1,48}$/.test(data.seasonId)) {
+    failures.push('seasonId');
+  }
+  if (
+    'avatarPhotoId' in data &&
+    data.avatarPhotoId !== null &&
+    (typeof data.avatarPhotoId !== 'string' || byteLen(data.avatarPhotoId) > 64)
+  ) {
+    failures.push('avatarPhotoId');
+  }
+  if (
+    'favoriteScope' in data &&
+    data.favoriteScope !== null &&
+    (typeof data.favoriteScope !== 'string' || byteLen(data.favoriteScope) > 32)
+  ) {
+    failures.push('favoriteScope');
+  }
+  if (!isStringListValid(data.unlockedCardIds, 1200)) failures.push('unlockedCardIds');
+  if (!isStringListValid(data.unlockedCoachIds, 120)) failures.push('unlockedCoachIds');
+  if (
+    !Array.isArray(data.decks) ||
+    data.decks.length > 15 ||
+    (data.decks.length > 0 && (typeof data.decks[0] !== 'object' || data.decks[0] === null || Array.isArray(data.decks[0])))
+  ) {
+    failures.push('decks');
+  }
+  if (typeof data.activeDeckId !== 'string' || byteLen(data.activeDeckId) > 64) {
+    failures.push('activeDeckId');
+  }
+  if (!isStringListValid(data.towerClearedSeasonIds, 120)) failures.push('towerClearedSeasonIds');
+  if (typeof data.tutorialCompleted !== 'boolean') failures.push('tutorialCompleted');
+  if (typeof data.tutorialTrophyUnlocked !== 'boolean') failures.push('tutorialTrophyUnlocked');
+  if ('menuTourCompleted' in data && data.menuTourCompleted !== null && typeof data.menuTourCompleted !== 'boolean') {
+    failures.push('menuTourCompleted');
+  }
+  const stats = data.stats as Record<string, unknown> | undefined;
+  const statsKeys = ['matchesPlayed', 'wins', 'losses', 'draws', 'totalDamageDealt', 'totalCardsPlayed'];
+  if (
+    !stats ||
+    typeof stats !== 'object' ||
+    Array.isArray(stats) ||
+    !statsKeys.every((k) => k in stats && isInt(stats[k]) && (stats[k] as number) >= 0) ||
+    !Object.keys(stats).every((k) => statsKeys.includes(k))
+  ) {
+    failures.push('stats');
+  }
+  if ('kiosco' in data && data.kiosco !== null) {
+    const k = data.kiosco as Record<string, unknown> | undefined;
+    const kReq = [
+      'coins',
+      'totalCoinsEarned',
+      'firstWinHistoriaIds',
+      'firstWinTorreIds',
+      'claimedStoryClubIds',
+      'claimedMilestoneIds',
+      'ownedKioscoCardIds',
+      'matchesSinceLaunch',
+      'winsSinceLaunch',
+    ];
+    const kAll = [...kReq, 'trackedCardId'];
+    if (
+      !k ||
+      typeof k !== 'object' ||
+      Array.isArray(k) ||
+      !kReq.every((f) => f in k) ||
+      !Object.keys(k).every((f) => kAll.includes(f)) ||
+      !isInt(k.coins) ||
+      k.coins < 0 ||
+      k.coins > 1000000 ||
+      !isInt(k.totalCoinsEarned) ||
+      k.totalCoinsEarned < 0 ||
+      k.totalCoinsEarned > 1000000 ||
+      k.coins > k.totalCoinsEarned ||
+      !isInt(k.matchesSinceLaunch) ||
+      k.matchesSinceLaunch < 0 ||
+      k.matchesSinceLaunch > 100000 ||
+      !isInt(k.winsSinceLaunch) ||
+      k.winsSinceLaunch < 0 ||
+      k.winsSinceLaunch > 100000 ||
+      !isStringListValid(k.firstWinHistoriaIds, 120) ||
+      !isStringListValid(k.firstWinTorreIds, 120) ||
+      !isStringListValid(k.claimedStoryClubIds, 30) ||
+      !isStringListValid(k.claimedMilestoneIds, 40) ||
+      !isStringListValid(k.ownedKioscoCardIds, 200) ||
+      ('trackedCardId' in k &&
+        k.trackedCardId !== null &&
+        (typeof k.trackedCardId !== 'string' || byteLen(k.trackedCardId) > 64))
+    ) {
+      failures.push('kiosco');
+    }
+  }
+  if (
+    !Array.isArray(data.matchHistory) ||
+    data.matchHistory.length > 30 ||
+    (data.matchHistory.length > 0 &&
+      (typeof data.matchHistory[0] !== 'object' || data.matchHistory[0] === null || Array.isArray(data.matchHistory[0])))
+  ) {
+    failures.push('matchHistory');
+  }
+  if (
+    !Array.isArray(data.chronicles) ||
+    data.chronicles.length > 10 ||
+    (data.chronicles.length > 0 &&
+      (typeof data.chronicles[0] !== 'object' || data.chronicles[0] === null || Array.isArray(data.chronicles[0])))
+  ) {
+    failures.push('chronicles');
+  }
+  if ('storyCampaign' in data && data.storyCampaign !== null) {
+    const s = data.storyCampaign as Record<string, unknown> | undefined;
+    const sReq = ['difficulty', 'startedAt', 'clearedSeasonIds', 'introSeenDecades', 'unlockedTrophyIds'];
+    const sAll = [...sReq, 'seenBriefingSeasonIds'];
+    if (
+      !s ||
+      typeof s !== 'object' ||
+      Array.isArray(s) ||
+      !sReq.every((f) => f in s) ||
+      !Object.keys(s).every((f) => sAll.includes(f)) ||
+      !['facil', 'mediano', 'dificil'].includes(String(s.difficulty)) ||
+      typeof s.startedAt !== 'string' ||
+      byteLen(s.startedAt) > 40 ||
+      !isStringListValid(s.clearedSeasonIds, 120) ||
+      !Array.isArray(s.introSeenDecades) ||
+      s.introSeenDecades.length > 10 ||
+      !isStringListValid(s.unlockedTrophyIds, 20) ||
+      ('seenBriefingSeasonIds' in s &&
+        s.seenBriefingSeasonIds !== null &&
+        !isStringListValid(s.seenBriefingSeasonIds, 120))
+    ) {
+      failures.push('storyCampaign');
+    }
+  }
+  if (!isTimestampLike(data.createdAt)) failures.push('createdAt');
+  if (!isTimestampLike(data.updatedAt)) failures.push('updatedAt');
+  return failures;
 }

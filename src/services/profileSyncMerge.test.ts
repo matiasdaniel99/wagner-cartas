@@ -3,7 +3,12 @@ import test from 'node:test';
 import { Profile } from '../types/game';
 import {
   buildCloudProfileCreatePayload,
+  buildCloudProfileUpdateFields,
+  buildCloudVaultSlotPayload,
   mergeLocalAndCloudProfiles,
+  validateExistingProfileDocLocally,
+  validateExistingUserDocLocally,
+  validateProfileUpdateFieldsLocally,
 } from './profileSyncMerge';
 
 function makeProfile(overrides: Partial<Profile> = {}): Profile {
@@ -165,3 +170,133 @@ test('mergeLocalAndCloudProfiles merges Kiosco coins, earned bonuses, owned card
   assert.equal(merged.winsSinceLaunch, 2);
   assert.equal(profilesToUpload.length, 1);
 });
+
+test('buildCloudProfileUpdateFields preserves valid storyCampaign and strips undefined nested properties', () => {
+  const profile = makeProfile({
+    storyCampaign: {
+      difficulty: 'mediano',
+      startedAt: '2026-12-09T08:16:13.850Z',
+      clearedSeasonIds: ['edlp-1970', 'vel-1970'],
+      introSeenDecades: [1970],
+      seenBriefingSeasonIds: ['edlp-1970', 'vel-1970', 'rac-1970'],
+      unlockedTrophyIds: [],
+    },
+    chronicles: [
+      {
+        id: 'ch-1',
+        dateIso: '2026-12-09T08:20:00.000Z',
+        editionNumber: 1,
+        mode: 'historia',
+        isLocalPvp: false,
+        winnerSide: 'player',
+        winnerName: 'Matías',
+        winnerClubName: 'Huracán',
+        winnerClubShort: 'HUR',
+        winnerClubPrimary: '#fff',
+        winnerClubSecondary: '#dc2626',
+        playerName: 'Matías',
+        playerClubName: 'Huracán',
+        playerCoachName: 'Menotti',
+        playerSeasonLabel: 'Huracán 1973',
+        playerRemainingGol: 22,
+        playerCardsPlayed: 8,
+        playerDamageDealt: 30,
+        rivalName: 'Estudiantes',
+        rivalClubName: 'Estudiantes',
+        rivalCoachName: 'Zubeldía',
+        rivalSeasonLabel: 'Estudiantes 1970',
+        rivalRemainingGol: 0,
+        rivalCardsPlayed: 6,
+        rivalDamageDealt: 8,
+        turns: 7,
+        headline: 'Triunfo quemero',
+        subheadline: 'Victoria sólida',
+        piquantQuote: 'A lo Huracán',
+        heroTitle: 'Brindisi',
+        heroTemplateId: undefined,
+        heroCoachId: undefined,
+        topScorerSummary: 'Houseman',
+        summaryParagraph: 'Gran partido.',
+      },
+    ],
+  });
+
+  const payload = buildCloudProfileUpdateFields(profile);
+  assert.ok(payload.storyCampaign);
+  assert.deepEqual(payload.storyCampaign.seenBriefingSeasonIds, [
+    'edlp-1970',
+    'vel-1970',
+    'rac-1970',
+  ]);
+  assert.equal('heroTemplateId' in payload.chronicles[0], false);
+  assert.equal('heroCoachId' in payload.chronicles[0], false);
+});
+
+test('buildCloudProfileUpdateFields clamps accented profile names within 24 UTF-8 bytes', () => {
+  const longAccented = 'á'.repeat(24);
+  const payload = buildCloudProfileUpdateFields(makeProfile({ name: longAccented }));
+  assert.ok(new TextEncoder().encode(payload.name).length <= 24);
+  assert.ok(payload.name.length >= 2);
+});
+
+test('validateProfileUpdateFieldsLocally accepts valid update payloads and flags invalid existing slot metadata', () => {
+  const payload = buildCloudProfileUpdateFields(makeProfile());
+  assert.deepEqual(
+    validateProfileUpdateFieldsLocally(payload, { slotNumber: 1, createdAt: { seconds: 100 } }),
+    [],
+  );
+  assert.deepEqual(
+    validateProfileUpdateFieldsLocally(payload, { slotNumber: 1.5, createdAt: undefined }),
+    ['existing.slotNumber', 'existing.createdAt'],
+  );
+});
+
+test('validateExistingUserDocLocally and validateExistingProfileDocLocally catch subtle schema violations', () => {
+  const validUser = {
+    uid: 'u1',
+    email: 'dt@wagnercartas.com',
+    displayName: 'Matías',
+    soundEnabled: true,
+    activeProfileId: 'slot-1',
+    createdAt: { seconds: 100 },
+    updatedAt: { seconds: 101 },
+  };
+  assert.deepEqual(validateExistingUserDocLocally(validUser, 'u1'), []);
+  assert.deepEqual(
+    validateExistingUserDocLocally({ ...validUser, isAdmin: true }, 'u1'),
+    ['user.extra:isAdmin'],
+  );
+
+  const validExistingProfile = {
+    ...buildCloudProfileCreatePayload('u1', makeProfile()),
+    createdAt: { seconds: 100 },
+    updatedAt: { seconds: 101 },
+  };
+  assert.deepEqual(validateExistingProfileDocLocally(validExistingProfile, 'u1', 'slot-1'), []);
+  assert.deepEqual(
+    validateExistingProfileDocLocally(
+      {
+        ...validExistingProfile,
+        kiosco: { ...validExistingProfile.kiosco, coins: 999 },
+        slotNumber: 1.2,
+      },
+      'u1',
+      'slot-1',
+    ),
+    ['slotNumber', 'kiosco'],
+  );
+});
+
+test('buildCloudVaultSlotPayload builds clean v2 slot payload without uid or base64 blobs', () => {
+  const slotPayload = buildCloudVaultSlotPayload(
+    makeProfile({ avatarPhotoId: 'data:image/png;base64,ABC' }),
+  );
+  assert.equal('uid' in slotPayload, false);
+  assert.equal(slotPayload.id, 'slot-1');
+  assert.equal(slotPayload.slotNumber, 1);
+  assert.equal(slotPayload.avatarPhotoId, undefined);
+  assert.equal(typeof slotPayload.createdAt, 'string');
+  assert.equal(typeof slotPayload.updatedAt, 'string');
+});
+
+

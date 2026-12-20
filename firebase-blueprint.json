@@ -1,5 +1,51 @@
 {
   "entities": {
+    "CloudVault": {
+      "title": "CloudVault",
+      "description": "Unified Cloud Save v2 document per verified user containing settings and up to 3 sanitized career slots (zero PII).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the account owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "soundEnabled": {
+          "type": "boolean",
+          "description": "Global match sound preference."
+        },
+        "activeProfileId": {
+          "type": "string",
+          "description": "Currently selected profile slot ID (slot-1, slot-2, slot-3, or empty).",
+          "maxLength": 32,
+          "pattern": "^(slot-[123])?$"
+        },
+        "slots": {
+          "type": "object",
+          "description": "Map keyed only by slot-1, slot-2, or slot-3 holding sanitized career progress."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "soundEnabled",
+        "activeProfileId",
+        "slots",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
     "CloudUserAccount": {
       "title": "CloudUserAccount",
       "description": "Private authenticated player account metadata and synced preferences.",
@@ -145,6 +191,10 @@
         "tutorialTrophyUnlocked": {
           "type": "boolean",
           "description": "Whether the tutorial debut trophy was earned."
+        },
+        "menuTourCompleted": {
+          "type": "boolean",
+          "description": "Optional flag indicating whether the interactive menu tour was completed."
         },
         "stats": {
           "type": "object",
@@ -298,6 +348,12 @@
     }
   },
   "firestore": {
+    "/cloudVault/{userId}": {
+      "schema": {
+        "$ref": "#/entities/CloudVault"
+      },
+      "description": "Single-document Cloud Save v2 vault per verified Google user storing settings and up to 3 career slots."
+    },
     "/users/{userId}": {
       "schema": {
         "$ref": "#/entities/CloudUserAccount"

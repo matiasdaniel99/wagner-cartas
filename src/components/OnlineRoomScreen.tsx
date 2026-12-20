@@ -509,19 +509,30 @@ export const OnlineRoomScreen: React.FC<OnlineRoomScreenProps> = ({
         {errorMsg && (
           <div
             role="alert"
-            className="rounded-xl bg-rose-950/90 border border-rose-500/60 px-4 py-3 text-xs sm:text-sm text-rose-100 flex items-center justify-between gap-3 shadow-lg"
+            className="rounded-xl bg-rose-950/90 border border-rose-500/60 px-4 py-3 text-xs sm:text-sm text-rose-100 flex items-start justify-between gap-3 shadow-lg"
           >
-            <span className="flex items-center gap-2">
-              <ShieldAlert className="w-4 h-4 text-rose-300 shrink-0" />
-              {errorMsg}
+            <span className="flex items-start gap-2 min-w-0 flex-1 break-all">
+              <ShieldAlert className="w-4 h-4 text-rose-300 shrink-0 mt-0.5" />
+              <span>{errorMsg}</span>
             </span>
-            <button
-              type="button"
-              onClick={() => setErrorMsg(null)}
-              className="text-rose-200 underline text-xs shrink-0 cursor-pointer"
-            >
-              Cerrar
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(errorMsg);
+                }}
+                className="text-amber-200 underline text-xs cursor-pointer"
+              >
+                Copiar
+              </button>
+              <button
+                type="button"
+                onClick={() => setErrorMsg(null)}
+                className="text-rose-200 underline text-xs cursor-pointer"
+              >
+                Cerrar
+              </button>
+            </div>
           </div>
         )}
 
